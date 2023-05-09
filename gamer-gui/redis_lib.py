@@ -1,0 +1,39 @@
+"""Small separate library for Redis operations, to take some stuff out of main.py"""
+
+import redis
+import json
+
+class GGuiRedis(redis.Redis):
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+    def get_gps_data_from_timestamp(self, timestamp):
+        """
+        Find the closest timestamp key in the 'gps' hash in Redis and get its value
+        """
+        # Find the closest timestamp less than or equal to the given timestamp using xrange
+
+        lower_timestamp, lower_data = self.xrange("gps", min='-', max=str(timestamp), count=1)[0]
+        # Find the closest timestamp greater than the given timestamp
+        upper_timestamp, upper_data = self.xrange("gps", min=str(timestamp), max='+', count=1)[0]
+        # redis adds -0 to the end of the stream ids for some reason
+        lower_timestamp, upper_timestamp = int(lower_timestamp[:-2]), int(upper_timestamp[:-2])
+        # get latitude, longitude, bearing from the data
+        lower_lat, lower_long, lower_bearing = float(lower_data.get("latitude")), float(lower_data.get("longitude")), float(lower_data.get("bearing"))
+        upper_lat, upper_long, upper_bearing = float(upper_data.get("latitude")), float(upper_data.get("longitude")), float(upper_data.get("bearing"))
+        # interpolate between the two points using timestamp
+        lat = lower_lat + (upper_lat - lower_lat) * (timestamp - lower_timestamp) / (upper_timestamp - lower_timestamp)
+        long = lower_long + (upper_long - lower_long) * (timestamp - lower_timestamp) / (upper_timestamp - lower_timestamp)
+        bearing = lower_bearing + (upper_bearing - lower_bearing) * (timestamp - lower_timestamp) / (upper_timestamp - lower_timestamp)
+        return lat, long, bearing
+
+    def get_prediction_lat_long_from_redis(self, key):
+        """
+        Get the prediction from redis, which is a list of dictionaries
+        """
+        prediction = self.hget("target_prediction", key)
+        if prediction is None:
+            print(f"No prediction found for key {key}")
+        prediction = json.loads(prediction)
+        return prediction.get("lat"), prediction.get("long")

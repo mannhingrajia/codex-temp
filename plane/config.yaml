@@ -1,0 +1,67 @@
+
+# config file for config stuff
+
+# preflight, idle, collect
+start_mode: preflight
+
+# automatically arm the pixhawk on boot
+peripherals:
+  # sensor_port    : com6 # windows config
+  sensor_port    : /dev/ttyACM0 # raspi port
+  use_camera     : True
+  display_size   : [1920, 1080]
+  camera_source  : 0
+  video_file     : fake_data/flyover.mp4 # used if use_camera is false
+  pixhawk        : True # Set false to use a fake pixhawk and fake data
+  data_rate      : 20
+  servo_pin      : 69
+
+communication:
+  frequency: 1
+
+  plane_pub_port : 5555
+  plane_sub_port : 5556
+  server_ip   : 178.128.237.174 # remote server ip
+
+logging:
+  terminal_log   : True
+  data_directory : flight_data/
+
+development:
+  use_localhost : False # real for actually communicating with server and plane.py, fake for communicating with localhost server and plane
+  show_images   : False # plane.py will show you the video feed
+  debug         : True
+  errors        : True
+
+# ZMQ data packet specs
+# All data structures also contain a type and timestamp field
+imu_data_structure:
+  type      : "imu"
+  ax        : None
+  ay        : None
+  az        : None
+  gx        : None
+  gy        : None
+  gz        : None
+  mx        : None
+  my        : None
+  mz        : None
+  timestamp : None # time since epoch in ms
+
+gps_data_structure:
+  type      : "gps"
+  altitude  : None # in ft
+  latitude  : None # in degreeE7
+  longitude : None # in degreeE7
+  bearing   : None # compass heading in degE2 (0 - 360degE2) relative to true north
+  timestamp : None # time since epoch in ms
+
+img_data_structure:
+  type      : "img"
+  image     : None
+  timestamp : None # time since epoch in ms
+
+state_data_structure:
+  type      : "state"
+  state     : None
+  timestamp : None # time since epoch in ms
