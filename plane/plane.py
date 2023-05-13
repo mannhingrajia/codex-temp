@@ -44,7 +44,7 @@ from peripherals.sprite import Pada
 
 
 # use config["stuff"] to configure things in the code
-with open("plane/config.yaml", "r") as yml_file:
+with open("config.yaml", "r") as yml_file:
     try:
         config = yaml.safe_load(yml_file)
         start_mode              = config["start_mode"]

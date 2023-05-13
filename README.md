@@ -1,5 +1,5 @@
 # Codex
-A monorepo with all of UBC AeroDesign's software. This is the software touched by the 
+A monorepo with all of UBC AeroDesign's software. This is the software touched by the
 software team, so it does not include the analysis scripts used by the mechanical subteams
 or the firmware used by the electrical subteams.
 
@@ -19,23 +19,25 @@ a `requirements.txt` file because it handles package version constraints with mi
 contributing, you should read [Poetry's documentation](https://python-poetry.org/docs/basic-usage/) to figure out how to use it.
 
 To get started, install Poetry by following the instructions for your OS [here](https://python-poetry.org/docs/#installation).
-Make sure you add Poetry to your PATH, so your terminal knows where to look for it. 
-Ask for help/Google this if you don't know how. 
-When installed, you should be able to run `poetry --version` in your terminal and see the version number. 
+Make sure you add Poetry to your PATH, so your terminal knows where to look for it.
+Ask for help/Google this if you don't know how.
+When installed, you should be able to run `poetry --version` in your terminal and see the version number.
 
 With Poetry installed, you should set up a virtual environment. Poetry normally creates
-a different directory for virtual environments, but I recommend creating your own virtual environment first, which 
+a different directory for virtual environments, but I recommend creating your own virtual environment first, which
 Poetry will respect, so that you can activate it like you normally would with a pip-only project.
 
-
-1. `python --version` # to make sure you're using Python 3.9+
+1. `python --version` to make sure you're using Python 3.9+
 2. `python -m venv venv` to create a virtual environment called venv
 3. `source venv/bin/activate` (Linux) or `.\venv\Scripts\activate` (Windows) to activate the virtual environment
-4. `poetry install` to install all dependencies
+4. If you haven't already, git clone Codex into your local system and navigate to the root of the repo
+5. `poetry install` to install all dependencies
+
+To work within the same virtual environment (venv) for future sessions, run the activate command again.
 
 
 ## Modules
-This monorepo is composed of modules. A module is a project that accomplishes some individual task. 
+This monorepo is composed of modules. A module is a project that accomplishes some individual task.
 
 Each module has its own folder, and is self-contained. Each module has its own README, which
 describes the module in detail. A short description of each module is given below.
@@ -49,7 +51,7 @@ and PADA, which is a competition requirement. Previously in the [atlas](https://
 
 ### [Gamer GUI](/gamer-gui/README.md)
 Fast PySide6 (Qt) GUI for ground station operations like manually labelling targets,
-changing the state of the plane, and sending the drop PADA command to the plane. Previously 
+changing the state of the plane, and sending the drop PADA command to the plane. Previously
 in the [gamer-gui](https://github.com/ubcaerodesign/gamer-gui) repo.
 
 ### [Mercury](/mercury/README.md)
@@ -57,12 +59,12 @@ Python script on the ground that distributes flight data and images to every mic
 on the ground. Previously in the [mercury](https://github.com/ubcaerodesign/mercury) repo.
 
 ### [Plane](/plane/README.md)
-Python script running on the plane, which gathers data from the sensors and camera and 
+Python script running on the plane, which manages the state of the plane and gathers data from the sensors/camera and
 sends it to the server. Previously in the [spirit](https://github.com/ubcaerodesign/spirit) repo.
 
 ### [Vision](/vision/README.md)
 Python script that uses a trained YoloV7 model to detect targets in images and apply
-the X algorithm to determine the GPS location of targets. Previously in the 
+the X algorithm to determine the GPS location of targets. Previously in the
 [vision](https://github.com/ubcaerodesign/vision/tree/vision-refactor) repo.
 
 ## Testing
@@ -73,7 +75,7 @@ In reality, we often just don't get around to testing because the frameworks we'
 (PySide, Streamlit, code that communicates with servers/databases, etc.)
 
 ## Contributing
-Usually, a lead will create a GitHub issue for a task, and assign it to a member. 
-The member will then create a branch and work on the feature. The member should take
-a screen recording of the feature working and post it in the issue. The lead will then review the code and video
-and request changes or merge the branch into main.
+Usually, a lead will create a GitHub issue for a task, and assign it to a member.
+The member will then create a branch and work on the feature. The member should submit a pull request (PR) when the feature
+is complete and attach a screen recording of the feature working. For integration features, note that a live demo might
+be preferred - arrange a time to do this with a lead. The leads will then review the PR and either request changes or merge your branch into main.
