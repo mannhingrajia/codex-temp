@@ -3,16 +3,49 @@ A monorepo with all of UBC AeroDesign's software. This is the software touched b
 software team, so it does not include the analysis scripts used by the mechanical subteams
 or the firmware used by the electrical subteams.
 
+## Setup
+### Python
+This repo uses Python 3.9+. I've seen issues with Python 3.11+, so Python 3.9 is just a comfort pick, despite being slower. Any Python
+version above 3.6 will probably work, but it's good for everyone to be on the same page.
+
+To install Python 3.9, go to https://www.python.org/downloads/release/python-3913/ and download the installer for your OS and run it.
+Make sure you check the box that says "Add Python 3.9 to PATH" while installing. You should be able to run `python --version`
+in your terminal after installing properly. Keep in mind that terminals usually need to be restarted for PATH changes to take effect.
+
+### Poetry
+This monorepo uses [Poetry](https://python-poetry.org/) to manage dependencies.
+Poetry is a fancy way of managing packages, and in theory it keeps things more consistent than if we just used pip and
+a `requirements.txt` file because it handles package version constraints with minimal user headache. Once you start
+contributing, you should read [Poetry's documentation](https://python-poetry.org/docs/basic-usage/) to figure out how to use it.
+
+To get started, install Poetry by following the instructions for your OS [here](https://python-poetry.org/docs/#installation).
+Make sure you add Poetry to your PATH, so your terminal knows where to look for it. 
+Ask for help/Google this if you don't know how. 
+When installed, you should be able to run `poetry --version` in your terminal and see the version number. 
+
+With Poetry installed, you should set up a virtual environment. Poetry normally creates
+a different directory for virtual environments, but I recommend creating your own virtual environment first, which 
+Poetry will respect, so that you can activate it like you normally would with a pip-only project.
+
+
+1. `python --version` # to make sure you're using Python 3.9+
+2. `python -m venv venv` to create a virtual environment called venv
+3. `source venv/bin/activate` (Linux) or `.\venv\Scripts\activate` (Windows) to activate the virtual environment
+4. `poetry install` to install all dependencies
+
 
 ## Modules
-A module is a project that accomplishes some individual task. Each module has
-its own folder, and is self-contained. Each module has its own README, which
+This monorepo is composed of modules. A module is a project that accomplishes some individual task. 
+
+Each module has its own folder, and is self-contained. Each module has its own README, which
 describes the module in detail. A short description of each module is given below.
+
+TODO add diagram of the system
 
 ### [Atlas](/atlas/README.md)
 This module currently combines Atlas and Icarus. Atlas is a Streamlit web-app that displays
-the gps locations of the plane and predictions. Icarus displays the altitude of the plane
-and PADA. Previously in the [atlas](https://github.com/ubcaerodesign/atlas) repo.
+the GPS locations of the plane and predictions, for human verification. Icarus displays the altitude of the plane
+and PADA, which is a competition requirement. Previously in the [atlas](https://github.com/ubcaerodesign/atlas) repo.
 
 ### [Gamer GUI](/gamer-gui/README.md)
 Fast PySide6 (Qt) GUI for ground station operations like manually labelling targets,

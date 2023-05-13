@@ -18,7 +18,6 @@ peripherals:
 
 communication:
   frequency: 1
-
   plane_pub_port : 5555
   plane_sub_port : 5556
   server_ip   : 178.128.237.174 # remote server ip
@@ -28,7 +27,7 @@ logging:
   data_directory : flight_data/
 
 development:
-  use_localhost : False # real for actually communicating with server and plane.py, fake for communicating with localhost server and plane
+  use_localhost : True # real for actually communicating with server and plane.py, fake for communicating with localhost server and plane
   show_images   : False # plane.py will show you the video feed
   debug         : True
   errors        : True

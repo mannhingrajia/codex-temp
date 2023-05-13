@@ -27,21 +27,14 @@ An ethereal beauty to endure.
 
 import os
 import sys
-import cv2
-import zmq
-import bson
 import json
-import time
 import yaml
 import traceback
-import multiprocessing as mp
 import imutils
 from copy import copy
 from datetime import datetime
-from threading import Thread
 from queue import Queue
 from time import sleep
-from queue import Empty
 from utilities.states import States, StateMachine
 from utilities.helpers import *
 from peripherals.comms import PlanePub, PlaneSub
@@ -49,10 +42,9 @@ from peripherals.sensors import Sensors
 from peripherals.servos import Servos
 from peripherals.sprite import Pada
 
-# from sharedmemory import
 
 # use config["stuff"] to configure things in the code
-with open("config.yaml", "r") as yml_file:
+with open("plane/config.yaml", "r") as yml_file:
     try:
         config = yaml.safe_load(yml_file)
         start_mode              = config["start_mode"]

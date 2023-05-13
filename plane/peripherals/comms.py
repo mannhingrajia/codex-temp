@@ -1,12 +1,7 @@
 import time
-import cv2
-import bson
 import zmq
-import imagezmq
-import json
 import numpy as np
 from threading import Thread
-from time import sleep
 from zmq.error import Again
 from datetime import datetime
 from json import JSONEncoder

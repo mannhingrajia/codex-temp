@@ -1,3 +1,5 @@
 .idea/
 __pycache__/
 .vscode/
+venv/
+flight_data/*
