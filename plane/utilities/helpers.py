@@ -1,5 +1,4 @@
 import time
-import execnet
 import random
 import os
 import io
@@ -7,18 +6,6 @@ import cv2
 
 def millis():
     return time.time_ns() // 1000000
-
-def zapdos_call(module="zapdos_flight", fn="fake_run_setup", args=[]):
-    f = open(str(time.time()), "w")
-    f.write("in helper")
-    f.close()
-    gw = execnet.makegateway(f"popen//python=python2.7")
-    channel = gw.remote_exec("""
-        from %s import %s as the_function
-        channel.send(the_function(*channel.receive()))
-    """ % (module, fn))
-    channel.send(args)
-    return channel.receive()
 
 def bash():
     os.system("bash zapdos.sh")
