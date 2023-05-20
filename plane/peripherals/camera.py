@@ -1,7 +1,8 @@
 import threading
 import cv2
 from datetime import date, datetime
-from ..utilities.helpers import CONSTANTS, zapdos_call, millis, fake_data_gen, print_to_ascii
+import os
+from ..utilities.helpers import millis, fake_data_gen, print_to_ascii
 
 class Camera():
     def init_camera(self, sensors_config, fake=False):
@@ -15,7 +16,8 @@ class Camera():
             video_source = sensors_config["camera_source"]
 
         else:
-            video_source = sensors_config["video_file"]
+            video_file = sensors_config["video_file"]
+            video_source = os.path.join(__file__, "..", video_file)
 
         # peripheral setup
         self.cap = cv2.VideoCapture(video_source)

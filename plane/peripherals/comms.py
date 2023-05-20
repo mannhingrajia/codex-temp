@@ -25,6 +25,7 @@ class PlanePub:
         self.data_pub = context.socket(zmq.PUB)
         data_pub_address = f"tcp://{server_ip}:{data_pub_port}"
         self.log(f"Publishing to {data_pub_address}")
+        print(f"Plane pub address: {data_pub_address}")
         self.data_pub.connect(data_pub_address)
         self.data_pub.setsockopt(zmq.SNDHWM, 0)
         context.setsockopt(zmq.LINGER, 1)
@@ -71,9 +72,10 @@ class PlaneSub:
         server_ip = "127.0.0.1" if use_localhost else server_ip
         context = zmq.Context()
         self.plane_sub = context.socket(zmq.SUB)
-        self.plane_sub.connect(f"tcp://{server_ip}:{plane_sub_port}")  # SAME AS ground_pub!!!
+        address = f"tcp://{server_ip}:{plane_sub_port}"
+        self.plane_sub.connect(address)  # SAME AS ground_pub!!!
         self.plane_sub.setsockopt(zmq.SUBSCRIBE, b"")  # accept any bytes in this subscriber
-        print(f"plane sub using ip {server_ip}")
+        print(f"plane sub using address {address}")
         time.sleep(1)
 
     def read(self):
@@ -91,6 +93,7 @@ class PlaneSub:
         # write message to log
         with open(self.log_file, "a") as log:
             log.write(message + "\n")
+        print(message)
 
 class NumpyArrayEncoder(JSONEncoder):
     def default(self, obj):

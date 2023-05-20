@@ -79,3 +79,18 @@ Usually, a lead will create a GitHub issue for a task, and assign it to a member
 The member will then create a branch and work on the feature. The member should submit a pull request (PR) when the feature
 is complete and attach a screen recording of the feature working. For integration features, note that a live demo might
 be preferred - arrange a time to do this with a lead. The leads will then review the PR and either request changes or merge your branch into main.
+
+
+### Snapshots
+Snapshots are moments in time, with a commit hash, where the system was working. It is useful to have a bedrock to return
+to when things break.
+
+5/19/2023:
+Set up the poetry environment with `poetry install` and activate the environment if not already act
+Install and run Redis (Memurai if on Windows)
+Open 3 terminals and run these:
+`python plane/plane.py` should start printing that it is sending fake images
+`python mercury/main.py` should start receiving images
+`python gamer-gui/main.py` should be receiving images. You should be able to control the state of the plane with the UI.
+Plane is publishing to localhost port 5555, mercury receives on 5555, gamer gui sends on 5556, plane listens on 5556
+TODO add icarus and atlas

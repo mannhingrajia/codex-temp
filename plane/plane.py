@@ -41,10 +41,15 @@ from peripherals.comms import PlanePub, PlaneSub
 from peripherals.sensors import Sensors
 from peripherals.servos import Servos
 from peripherals.sprite import Pada
+from dotenv import load_dotenv
+load_dotenv()
+import os
+use_server = os.environ['use_server'].lower() == "true"
 
 
 # use config["stuff"] to configure things in the code
-with open("config.yaml", "r") as yml_file:
+config_path = os.path.join(__file__, "..", "config.yaml")
+with open(config_path, "r") as yml_file:
     try:
         config = yaml.safe_load(yml_file)
         start_mode              = config["start_mode"]
@@ -52,6 +57,7 @@ with open("config.yaml", "r") as yml_file:
         comms_config            = config["communication"]
         logging_config          = config["logging"]
         devel_config            = config["development"]
+        devel_config["use_localhost"] = not use_server
         imu_data_format         = config["imu_data_structure"]
         gps_data_format         = config["gps_data_structure"]
         img_data_format         = config["img_data_structure"]
@@ -92,6 +98,7 @@ class Plane():
         except Exception as e:
             self.log(e)
             self.log("Caught exception, exiting")
+            traceback.print_exc()
             self.cap.release()
             cv2.destroyAllWindows()
             sys.exit(1)
@@ -219,9 +226,11 @@ class Plane():
 
     def init_camera(self):
         """ Sets up opencv video output by checking the config """
-
-        self.cap = cv2.VideoCapture(peripherals_config["camera_source"] if peripherals_config["use_camera"] else
-                                    peripherals_config["video_file"])
+        if peripherals_config["use_camera"]:
+            video_source = peripherals_config["camera_source"]
+        else:
+            video_source = os.path.join(__file__, "..", peripherals_config["video_file"])
+        self.cap = cv2.VideoCapture(video_source)
 
     def init_communications(self):
         """

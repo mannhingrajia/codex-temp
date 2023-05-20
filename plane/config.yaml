@@ -2,13 +2,13 @@
 # config file for config stuff
 
 # preflight, idle, collect
-start_mode: preflight
+start_mode: collect
 
 # automatically arm the pixhawk on boot
 peripherals:
   # sensor_port    : com6 # windows config
   sensor_port    : /dev/ttyACM0 # raspi port
-  use_camera     : True
+  use_camera     : False
   display_size   : [1920, 1080]
   camera_source  : 0
   video_file     : fake_data/flyover.mp4 # used if use_camera is false
@@ -27,7 +27,7 @@ logging:
   data_directory : flight_data/
 
 development:
-  use_localhost : True # real for actually communicating with server and plane.py, fake for communicating with localhost server and plane
+  use_localhost : True # deprecated, use .env file's use_server option instead
   show_images   : False # plane.py will show you the video feed
   debug         : True
   errors        : True

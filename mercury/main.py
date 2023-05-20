@@ -5,18 +5,25 @@ import zmq
 import json
 import redis
 import traceback
+from dotenv import load_dotenv
+load_dotenv()
+import os
+use_server = os.environ['use_server'].lower() == "true"
 import random
 import time
 
-use_server = True
 
 def make_ground_sub(server_ip, ground_sub_port):
     sub_address = f"tcp://{server_ip}:{ground_sub_port}"
     context = zmq.Context()
     context.setsockopt(zmq.LINGER, 1)
     ground_sub = context.socket(zmq.SUB)
-    ground_sub.connect(sub_address)
+    if use_server:
+        ground_sub.connect(sub_address)
+    else:
+        ground_sub.bind(sub_address)
     ground_sub.setsockopt(zmq.SUBSCRIBE, b"")
+    print(f"Ground Sub connected to {sub_address}")
     return ground_sub
 
 
@@ -28,7 +35,7 @@ class GroundSub:
         local_ip = "127.0.0.1"
         server_ip = "178.128.237.174"
         ip = server_ip if use_server else local_ip
-        ground_sub_port = 5557
+        ground_sub_port = 5557 if use_server else 5555
         self.ground_sub = make_ground_sub(ip, ground_sub_port)
         print("Initialization complete")
 

@@ -2,11 +2,12 @@
 
 import zmq
 import json
-
-use_localhost = False
-ground_pub_port = 5558
-server_ip = "178.128.237.174"
-server_ip = "127.0.0.1" if use_localhost else server_ip
+from dotenv import load_dotenv
+load_dotenv()
+import os
+use_server = os.environ['use_server'].lower() == "true"
+ground_pub_port = 5558 if use_server else 5556
+server_ip = "178.128.237.174" if use_server else "127.0.0.1"
 
 
 class GroundToPlanePub:
@@ -15,10 +16,10 @@ class GroundToPlanePub:
         self.socket = self.context.socket(zmq.PUB)
         pub_address = f"tcp://{server_ip}:{ground_pub_port}"
         print(f"Plane Pub publishing to {pub_address}")
-        if use_localhost:  # can only bind to localhost
-            self.socket.bind(pub_address)
-        else:
+        if use_server:
             self.socket.connect(pub_address)
+        else: # can only bind to localhost
+            self.socket.bind(pub_address)
         self.context.setsockopt(zmq.LINGER, 1)
 
     def capture(self):

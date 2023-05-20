@@ -6,8 +6,11 @@ authors = ["Kevin Lin <kevinlinxc@gmail.com>"]
 license = "AGPL"
 readme = "README.md"
 
+[virtualenvs]
+prefer-active-python = true
+
 [tool.poetry.dependencies]
-python = "^3.9"
+python = "=3.9"
 zmq = "^0.0.0"
 opencv-python = "4.5.5.62"
 imutils = "^0.5.4"
@@ -15,6 +18,9 @@ pyyaml = "^6.0"
 redis = "^4.5.5"
 pymavlink = "^2.4.38"
 pigpio = "^1.78"
+pyside6 = "^6.5.0"
+pygeodesy = "^23.4.23"
+python-dotenv = "^1.0.0"
 
 
 [build-system]
