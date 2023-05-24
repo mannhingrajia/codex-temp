@@ -25,11 +25,14 @@ When installed, you should be able to run `poetry --version` in your terminal an
 
 With Poetry installed, you should set up a virtual environment. Poetry normally creates
 a different directory for virtual environments, but I recommend creating your own virtual environment first, which
-Poetry will respect, so that you can activate it like you normally would with a pip-only project.
+Poetry will respect, so that you can activate it like you normally would with a pip-only project. Sometimes for me, it doesn't respect
+my local venv anyway, so if it does its own thing just use the Poetry venv.
+
+To create a virtual environment, follow these steps:
 
 1. `python --version` to make sure you're using Python 3.9+
-2. `python -m venv venv` to create a virtual environment called venv
-3. `source venv/bin/activate` (Linux) or `.\venv\Scripts\activate` (Windows) to activate the virtual environment
+2. `python -m venv .venv` to create a virtual environment in a directory called .venv
+3. `source .venv/bin/activate` (Linux) or `.\.venv\Scripts\activate` (Windows) to activate the virtual environment
 4. If you haven't already, git clone Codex into your local system and navigate to the root of the repo
 5. `poetry install` to install all dependencies
 
