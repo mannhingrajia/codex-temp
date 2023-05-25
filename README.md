@@ -92,6 +92,6 @@ to when things break.
 1. Set up the poetry environment with `poetry install` and activate the virtual environment if not already activated
 2. Install and run Redis (Memurai if on Windows)
 3. Open 3 different VSCode windows and run these in the terminals:
-    a. `python plane/plane.py` should start printing that it is sending fake images
-    b. `python mercury/main.py` should start receiving images and adding them to the database/publishing to the GUI
-    c. `python gamer-gui/main.py` should be receiving and displaying images on the GUI. You should be able to control the state of the plane with the UI
+    1. `python plane/plane.py` should start printing that it is sending fake images
+    2. `python mercury/main.py` should start receiving images and adding them to the database/publishing to the GUI
+    3. `python gamer-gui/main.py` should be receiving and displaying images on the GUI. You should be able to control the state of the plane with the UI
