@@ -89,11 +89,9 @@ Snapshots are moments in time, with a commit hash, where the system was working.
 to when things break.
 
 5/19/2023:
-Set up the poetry environment with `poetry install` and activate the environment if not already act
-Install and run Redis (Memurai if on Windows)
-Open 3 terminals and run these:
-`python plane/plane.py` should start printing that it is sending fake images
-`python mercury/main.py` should start receiving images
-`python gamer-gui/main.py` should be receiving images. You should be able to control the state of the plane with the UI.
-Plane is publishing to localhost port 5555, mercury receives on 5555, gamer gui sends on 5556, plane listens on 5556
-TODO add icarus and atlas
+1. Set up the poetry environment with `poetry install` and activate the virtual environment if not already activated
+2. Install and run Redis (Memurai if on Windows)
+3. Open 3 different VSCode windows and run these in the terminals:
+    1. `python plane/plane.py` should start printing that it is sending fake images
+    2. `python mercury/main.py` should start receiving images and adding them to the database/publishing to the GUI
+    3. `python gamer-gui/main.py` should be receiving and displaying images on the GUI. You should be able to control the state of the plane with the UI
