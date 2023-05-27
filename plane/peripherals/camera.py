@@ -17,7 +17,8 @@ class Camera():
 
         else:
             video_file = sensors_config["video_file"]
-            video_source = os.path.join(__file__, "..", video_file)
+            plane_py_dir = os.path.dirname(os.path.abspath(__file__))
+            video_source = os.path.join(plane_py_dir, video_file)
 
         # peripheral setup
         self.cap = cv2.VideoCapture(video_source)

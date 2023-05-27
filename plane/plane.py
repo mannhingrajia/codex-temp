@@ -48,7 +48,8 @@ use_server = os.environ['use_server'].lower() == "true"
 
 
 # use config["stuff"] to configure things in the code
-config_path = os.path.join(__file__, "..", "config.yaml")
+plane_py_dir = os.path.dirname(os.path.abspath(__file__))
+config_path = os.path.join(plane_py_dir, "config.yaml")
 with open(config_path, "r") as yml_file:
     try:
         config = yaml.safe_load(yml_file)
@@ -229,7 +230,8 @@ class Plane():
         if peripherals_config["use_camera"]:
             video_source = peripherals_config["camera_source"]
         else:
-            video_source = os.path.join(__file__, "..", peripherals_config["video_file"])
+            plane_py_dir = os.path.dirname(os.path.abspath(__file__))
+            video_source = os.path.join(plane_py_dir, peripherals_config["video_file"])
         self.cap = cv2.VideoCapture(video_source)
 
     def init_communications(self):
