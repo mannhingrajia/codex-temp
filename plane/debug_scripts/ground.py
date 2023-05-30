@@ -8,7 +8,7 @@ The BSON read from this script will be parsed and packed into a dict. A drop com
 All of this will be using a ZMQ sockets in a publish-subscribe pattern. Both the publisher and subscriber of this script will be connected to
 the server IP, as it is the only on exposed to the world.
 
-  PRIVATE                      178.128.237.174                          PRIVATE
+  PRIVATE                      144.126.213.3                          PRIVATE
   [Plane] -> Flight data  -> [   Data Handler  ] -> Flight data  -> [DASH/Ground]
           <- Drop command <- [ Command Handler ] <- Drop command <-
 

@@ -20,7 +20,7 @@ communication:
   frequency: 1
   plane_pub_port : 5555
   plane_sub_port : 5556
-  server_ip   : 178.128.237.174 # remote server ip
+  server_ip   : 144.126.213.3 # remote server ip
 
 logging:
   terminal_log   : True

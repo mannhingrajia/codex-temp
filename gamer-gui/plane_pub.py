@@ -7,7 +7,7 @@ load_dotenv()
 import os
 use_server = os.environ['use_server'].lower() == "true"
 ground_pub_port = 5558 if use_server else 5556
-server_ip = "178.128.237.174" if use_server else "127.0.0.1"
+server_ip = "144.126.213.3" if use_server else "127.0.0.1"
 
 
 class GroundToPlanePub:

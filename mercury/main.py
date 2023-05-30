@@ -1,5 +1,5 @@
 """
-Reads from the plane over ZMQ. Redistributes to many things over Redis pubsub, and also saves to Redis.
+Reads from the plane or server over ZMQ. Redistributes to many things over Redis pubsub, and also saves to Redis.
 """
 import zmq
 import json
@@ -33,7 +33,7 @@ class GroundSub:
         print("Initializing ground subscriber")
         self.redis = redis.Redis(host="127.0.0.1", port=6379, decode_responses=True)
         local_ip = "127.0.0.1"
-        server_ip = "178.128.237.174"
+        server_ip = "144.126.213.3"
         ip = server_ip if use_server else local_ip
         ground_sub_port = 5557 if use_server else 5555
         self.ground_sub = make_ground_sub(ip, ground_sub_port)
