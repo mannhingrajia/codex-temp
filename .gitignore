@@ -5,3 +5,4 @@ venv/
 flight_data/*
 logs/*
 .venv/
+poetry.lock

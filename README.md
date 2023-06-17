@@ -5,10 +5,10 @@ or the firmware used by the electrical subteams.
 
 ## Setup
 ### Python
-This repo uses Python 3.9+. I've seen issues with Python 3.11+, so Python 3.9 is just a comfort pick, despite being slower. Any Python
-version above 3.6 will probably work, but it's good for everyone to be on the same page.
+This repo uses Python 3.9.13. It has to use that exact version because of Poetry and the dependencies not being happy with
+certain Python 3.9 versions.
 
-To install Python 3.9, go to https://www.python.org/downloads/release/python-3913/ and download the installer for your OS and run it.
+To install Python 3.9.13, go to https://www.python.org/downloads/release/python-3913/ and download the installer for your OS and run it.
 Make sure you check the box that says "Add Python 3.9 to PATH" while installing. You should be able to run `python --version`
 in your terminal after installing properly. Keep in mind that terminals usually need to be restarted for PATH changes to take effect.
 
@@ -30,7 +30,7 @@ my local venv anyway, so if it does its own thing just use the Poetry venv.
 
 To create a virtual environment, follow these steps:
 
-1. `python --version` to make sure you're using Python 3.9+
+1. `python --version` to make sure you're using Python 3.9.13
 2. `python -m venv .venv` to create a virtual environment in a directory called .venv
 3. `source .venv/bin/activate` (Linux) or `.\.venv\Scripts\activate` (Windows) to activate the virtual environment
 4. If you haven't already, git clone Codex into your local system and navigate to the root of the repo
