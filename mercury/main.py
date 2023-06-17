@@ -11,7 +11,10 @@ import os
 use_server = os.environ['use_server'].lower() == "true"
 import random
 import time
+import signal
 
+# this is so we can Ctrl+C while ZMQ is waiting for a message
+signal.signal(signal.SIGINT, signal.SIG_DFL)
 
 def make_ground_sub(server_ip, ground_sub_port):
     sub_address = f"tcp://{server_ip}:{ground_sub_port}"
