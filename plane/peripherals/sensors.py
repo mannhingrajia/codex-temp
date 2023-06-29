@@ -10,11 +10,13 @@ import random
 import time
 from time import sleep
 import zmq
+
 # from ..utilities.helpers import millis
 
-class Sensors():
-    def __init__ (self, port, baud=57600, tries=30, fake=False):
-        self.port = port # Can check which serial port by using 'lsusb'
+
+class Sensors:
+    def __init__(self, port, baud=57600, tries=30, fake=False):
+        self.port = port  # Can check which serial port by using 'lsusb'
         self.fake = fake
         self.baud = baud
         self.tries = tries
@@ -23,40 +25,51 @@ class Sensors():
         try:
             self.mav_connection = mavutil.mavlink_connection(self.port, self.baud)
             self.mav_connection.wait_heartbeat()
-            self.mav_connection.mav.request_data_stream_send(self.mav_connection.target_system, self.mav_connection.target_component, mavutil.mavlink.MAV_DATA_STREAM_ALL, 15, 1)
+            self.mav_connection.mav.request_data_stream_send(
+                self.mav_connection.target_system,
+                self.mav_connection.target_component,
+                mavutil.mavlink.MAV_DATA_STREAM_ALL,
+                15,
+                1,
+            )
             print(f"{datetime.now()} [Pixhawk] - Connection successful")
 
         except Exception as e:
             print(f"{datetime.now()} [Pixhawk] - Connection failed, using fake data")
             self.fake = True
             import fake_data.fake_lat_long_generator as fake_lat_long_generator
+
             self.generator = fake_lat_long_generator.fake_oval_gps_generator()
 
     def calibrate_altitude(self, samples=20):
         count, sum = 0.0, 0.0
         if self.fake:
-            while (count < samples):
-                alt = next(self.generator)[2] # gets generated altitude value in feet
+            while count < samples:
+                alt = next(self.generator)[2]  # gets generated altitude value in feet
                 sum += alt
                 count += 1
         else:
-            while (count < samples):
-                gps_data = self.mav_connection.recv_match(type='GLOBAL_POSITION_INT', blocking=True)
-                sum += gps_data.alt / 304.8 # convert to feet
+            while count < samples:
+                gps_data = self.mav_connection.recv_match(
+                    type="GLOBAL_POSITION_INT", blocking=True
+                )
+                sum += gps_data.alt / 304.8  # convert to feet
                 count += 1
 
-        self.altitude_offset = sum / count # altitude offset in ft
+        self.altitude_offset = sum / count  # altitude offset in ft
 
-    def read_data(self, zmq_queue, imu_format = {}, gps_format = {}):
+    def read_data(self, zmq_queue, imu_format={}, gps_format={}):
         """Start threads to read mavlink sensor data and write to zmq queue"""
         # Complete list of mavlink messages: https://mavlink.io/en/messages/common.html
-        gps_thread = Thread(target=self.read_gps, daemon=True, args=(zmq_queue, gps_format))
+        gps_thread = Thread(
+            target=self.read_gps, daemon=True, args=(zmq_queue, gps_format)
+        )
         gps_thread.start()
         # imu_thread = Thread(target=self.read_imu, daemon=True, args=(zmq_queue, imu_format))
         # imu_thread.start()
 
     def read_imu(self, zmq_queue, imu_format):
-        while (True):
+        while True:
             imu_data = copy(imu_format)
 
             if self.fake:
@@ -65,7 +78,7 @@ class Sensors():
                         imu_data[key] = round(random.uniform(-15, 15), 4)
             else:
                 # Get real data from pixhawk
-                imu = self.mav_connection.recv_match(type='RAW_IMU', blocking=True)
+                imu = self.mav_connection.recv_match(type="RAW_IMU", blocking=True)
                 imu_data["ax"] = imu.xacc
                 imu_data["ay"] = imu.yacc
                 imu_data["az"] = imu.zacc
@@ -82,10 +95,10 @@ class Sensors():
             zmq_queue.put(imu_data)
 
             if self.fake:
-                sleep(0.03333) # To achieve 30Hz data rate
+                sleep(0.03333)  # To achieve 30Hz data rate
 
     def read_gps(self, zmq_queue, gps_format):
-        while (True):
+        while True:
             gps_data = copy(gps_format)
 
             if self.fake:
@@ -96,8 +109,12 @@ class Sensors():
                 gps_data["altitude"] = alt - self.altitude_offset
             else:
                 # Get real data from pixhawk
-                gps = self.mav_connection.recv_match(type='GLOBAL_POSITION_INT', blocking=True)
-                gps_data["altitude"] = (gps.alt / 304.8) - self.altitude_offset # in feet
+                gps = self.mav_connection.recv_match(
+                    type="GLOBAL_POSITION_INT", blocking=True
+                )
+                gps_data["altitude"] = (
+                    gps.alt / 304.8
+                ) - self.altitude_offset  # in feet
                 gps_data["latitude"] = gps.lat
                 gps_data["longitude"] = gps.lon
                 gps_data["bearing"] = gps.hdg / 100.0
@@ -108,5 +125,4 @@ class Sensors():
             zmq_queue.put(gps_data)
 
             if self.fake:
-                sleep(0.125) # To achieve 8Hz data rate
-
+                sleep(0.125)  # To achieve 8Hz data rate

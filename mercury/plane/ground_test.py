@@ -15,7 +15,6 @@ import time
 
 
 class GroundSub:
-
     def __init__(self) -> None:
         pass
 
@@ -42,7 +41,9 @@ class GroundSub:
 
         # create Shared Memory image publisher. can't be abstracted to a class, creates exit code -1073741510 (0xC000013A
         w, h = 1920, 1080
-        shm = shared_memory.SharedMemory(create=True, name="mercury_image_pub", size=w * h * 3)
+        shm = shared_memory.SharedMemory(
+            create=True, name="mercury_image_pub", size=w * h * 3
+        )
         im = np.ndarray((h, w, 3), dtype=np.uint8, buffer=shm.buf)
 
         # "Connect" to shared memory image publisher
@@ -50,13 +51,12 @@ class GroundSub:
         while True:
             data = ground_sub.recv_json()
             try:
-
                 #################### MQTT integration stuff #######################
                 # JSON obj to be sent to atlas
                 atlas_dict = {
                     "longitude": data.get("longitude"),
                     "latitude": data.get("latitude"),
-                    "altitude": data.get("altitude")
+                    "altitude": data.get("altitude"),
                 }
                 image = np.asarray(data.get("image"), dtype="uint8")
                 image = cv2.imdecode(image, -1)

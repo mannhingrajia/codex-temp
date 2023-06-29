@@ -42,9 +42,10 @@ from peripherals.sensors import Sensors
 from peripherals.servos import Servos
 from peripherals.sprite import Pada
 from dotenv import load_dotenv
+
 load_dotenv()
-import os
-use_server = os.environ['use_server'].lower() == "true"
+
+use_server = os.environ["use_server"].lower() == "true"
 
 
 # use config["stuff"] to configure things in the code
@@ -53,22 +54,23 @@ config_path = os.path.join(plane_py_dir, "config.yaml")
 with open(config_path, "r") as yml_file:
     try:
         config = yaml.safe_load(yml_file)
-        start_mode              = config["start_mode"]
-        peripherals_config      = config["peripherals"]
-        comms_config            = config["communication"]
-        logging_config          = config["logging"]
-        devel_config            = config["development"]
+        start_mode = config["start_mode"]
+        peripherals_config = config["peripherals"]
+        comms_config = config["communication"]
+        logging_config = config["logging"]
+        devel_config = config["development"]
         devel_config["use_localhost"] = not use_server
-        imu_data_format         = config["imu_data_structure"]
-        gps_data_format         = config["gps_data_structure"]
-        img_data_format         = config["img_data_structure"]
-        state_data_format       = config["state_data_structure"]
+        imu_data_format = config["imu_data_structure"]
+        gps_data_format = config["gps_data_structure"]
+        img_data_format = config["img_data_structure"]
+        state_data_format = config["state_data_structure"]
     except yaml.YAMLError as exc:
         print(exc)
 
-class Plane():
+
+class Plane:
     def __init__(self):
-        self.count = 0 # used for images
+        self.count = 0  # used for images
         self.state = (
             States.COLLECT
             if start_mode.lower() == "collect"
@@ -93,7 +95,7 @@ class Plane():
         if not self.servos:
             self.log("Couldn't connect to GPIO, is this running on a Pi?")
 
-         # Run state machine
+        # Run state machine
         try:
             self.fly()
         except Exception as e:
@@ -104,12 +106,15 @@ class Plane():
             cv2.destroyAllWindows()
             sys.exit(1)
 
-
     def preflight_checks(self):
         """Calibrate altitude and perform other checks before starting sensor threads"""
         self.log("Calibrating altitude")
         self.sensors.calibrate_altitude(samples=20)
-        self.sensors.read_data(imu_format=imu_data_format, gps_format=gps_data_format, zmq_queue=self.zmq_queue)
+        self.sensors.read_data(
+            imu_format=imu_data_format,
+            gps_format=gps_data_format,
+            zmq_queue=self.zmq_queue,
+        )
         self.log("Sensor threads started")
 
     def fly(self):
@@ -125,32 +130,34 @@ class Plane():
             # Removed time buffer, needs testing!!
 
             # Set self.state to sm.state
-            if (self.state != sm.state):
+            if self.state != sm.state:
                 # Push plane state data packet to zmq queue
                 self.log("State changed to " + str(sm.state)[7:])
                 state_data = copy(state_data_format)
-                state_data["state"] = str(sm.state)[7:] # Need to convert to string or else ZMQ can't serialize the data
+                state_data["state"] = str(sm.state)[
+                    7:
+                ]  # Need to convert to string or else ZMQ can't serialize the data
                 state_data["timestamp"] = time.time_ns() // 1000000
                 self.zmq_queue.put(state_data)
 
             self.state = sm.state
 
-             # Read ZMQ socket for new commands from ground
+            # Read ZMQ socket for new commands from ground
             command = self.read_command()
 
             # Check plane states
             if self.state == States.PREFLIGHT:
-                ''' Run preflight checks and then go to idle mode '''
+                """Run preflight checks and then go to idle mode"""
                 self.preflight_checks()
                 sm.state = States.IDLE
 
             elif self.state == States.IDLE:
-                ''' Just send sensor data, just wait for ground to send start command'''
-                if command and command.get("type") == 'capture':
+                """Just send sensor data, just wait for ground to send start command"""
+                if command and command.get("type") == "capture":
                     self.read_image()
 
             elif self.state == States.COLLECT:
-                ''' Send image + sensor data '''
+                """Send image + sensor data"""
                 self.read_image()
                 if command and command.get("type") == "set_target":
                     # Target validation, only change state if target != None
@@ -160,7 +167,7 @@ class Plane():
                         sm.state = States.GPS_AVAIL
 
             elif self.state == States.GPS_AVAIL:
-                ''' Get GPS coordinates from command and arm PADA '''
+                """Get GPS coordinates from command and arm PADA"""
                 self.log("Got GPS coordinates, sending to PADA")
                 sm.state = States.ARMING_PADA
 
@@ -172,7 +179,7 @@ class Plane():
 
             elif self.state == States.READY:
                 self.log("Dropping payload")
-                if (self.servos):
+                if self.servos:
                     self.servos.drop()
                 sm.state = States.DROPPED
 
@@ -184,10 +191,12 @@ class Plane():
                 # ARY: always repeat yourself
                 self.log("State changed to " + str(sm.state)[7:])
                 state_data = copy(state_data_format)
-                state_data["state"] = str(sm.state)[7:] # Need to convert to string or else ZMQ can't serialize the data
+                state_data["state"] = str(sm.state)[
+                    7:
+                ]  # Need to convert to string or else ZMQ can't serialize the data
                 state_data["timestamp"] = time.time_ns() // 1000000
                 self.zmq_queue.put(state_data)
-                sleep(0.05) # Allow state_data to send to ground
+                sleep(0.05)  # Allow state_data to send to ground
                 self.cap.release()
                 cv2.destroyAllWindows()
                 sys.exit(0)
@@ -199,17 +208,19 @@ class Plane():
 
             # Handle manual override for PADA release
             if command and command.get("type") == "force_drop":
-                    sm.state = States.READY
+                sm.state = States.READY
 
     def init_log_files(self):
-        """ Sets up file directory for writing logs and data. """
+        """Sets up file directory for writing logs and data."""
         now = datetime.now()
 
         # check if the directories exist and if they don't, make them
         if not os.path.isdir(logging_config["data_directory"]):
             os.makedirs(logging_config["data_directory"])
 
-        self.data_directory = now.strftime(f"{logging_config['data_directory']}/%Y_%m_%d_%H.%M.%S")
+        self.data_directory = now.strftime(
+            f"{logging_config['data_directory']}/%Y_%m_%d_%H.%M.%S"
+        )
         os.makedirs(self.data_directory)
         self.data_file = f"{self.data_directory}/!data.csv"
         self.log_file = now.strftime(f"{self.data_directory}/!log.txt")
@@ -226,7 +237,7 @@ class Plane():
         self.log(f"Outputting flight log to {self.data_directory}")
 
     def init_camera(self):
-        """ Sets up opencv video output by checking the config """
+        """Sets up opencv video output by checking the config"""
         if peripherals_config["use_camera"]:
             video_source = peripherals_config["camera_source"]
         else:
@@ -262,27 +273,27 @@ class Plane():
 
     def read_command(self):
         """
-            Tries to read from the subscriber socket,
-            unpacks it, and returns the message received
+        Tries to read from the subscriber socket,
+        unpacks it, and returns the message received
 
-             Message format(s):
-                1. Take a single picture with camera
-                {
-                    "type"      : "capture"
-                }
+         Message format(s):
+            1. Take a single picture with camera
+            {
+                "type"      : "capture"
+            }
 
-                2. Set state of plane to ______
-                {
-                    "type"      : "set_state"
-                    "state"     : (STOP, PREFLIGHT, IDLE, COLLECT)
-                }
+            2. Set state of plane to ______
+            {
+                "type"      : "set_state"
+                "state"     : (STOP, PREFLIGHT, IDLE, COLLECT)
+            }
 
-                3. Send target (+drop PADA when armed)
-                {
-                    "type"      : "set_target"
-                    "latitude"  : longitude in degrees
-                    "longitude" : latitude in degrees
-                }
+            3. Send target (+drop PADA when armed)
+            {
+                "type"      : "set_target"
+                "latitude"  : longitude in degrees
+                "longitude" : latitude in degrees
+            }
         """
         try:
             message = self.plane_sub.read()
@@ -296,7 +307,7 @@ class Plane():
             return None
 
     def read_image(self):
-        """ Reads the video source and tries to save it to file as well """
+        """Reads the video source and tries to save it to file as well"""
 
         ret, frame = self.cap.read()
 
@@ -315,7 +326,9 @@ class Plane():
         elif ret and not peripherals_config["use_camera"]:
             self.log("Sent fake image")
         else:
-            self.log("Error reading physical camera: Check the config or wiring", error=True)
+            self.log(
+                "Error reading physical camera: Check the config or wiring", error=True
+            )
 
         if devel_config["show_images"]:
             display = cv2.resize(frame, dsize=tuple(peripherals_config["display_size"]))
@@ -327,7 +340,9 @@ class Plane():
 
         # Jpegify image
         JPEG_QUALITY = 80
-        ret, jpg_buffer = cv2.imencode(".jpg", frame, [int(cv2.IMWRITE_JPEG_QUALITY), JPEG_QUALITY])
+        ret, jpg_buffer = cv2.imencode(
+            ".jpg", frame, [int(cv2.IMWRITE_JPEG_QUALITY), JPEG_QUALITY]
+        )
 
         # Push img packet to zmq queue
         img_data = copy(img_data_format)
@@ -347,7 +362,9 @@ class Plane():
 
     def log(self, message, error=False):
         """Fancier print"""
-        message = f"{datetime.now()} [Kyogre - {(self.state.name + ']').ljust(11)} {message}"
+        message = (
+            f"{datetime.now()} [Kyogre - {(self.state.name + ']').ljust(11)} {message}"
+        )
 
         if devel_config["debug"] and not error:
             print(message)
@@ -357,6 +374,7 @@ class Plane():
 
         with open(self.log_file, "a") as log:
             log.write(message + "\n")
+
 
 if __name__ == "__main__":
     plane = Plane()

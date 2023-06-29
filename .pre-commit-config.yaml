@@ -1,0 +1,8 @@
+repos:
+-   repo: local
+    hooks:
+    -   id: pre-commit-check
+        name: pre-commit-check
+        entry: ./pre-commit-check
+        language: script
+        pass_filenames: false

@@ -47,7 +47,6 @@ def Handler(sub_port, pub_port):
     last_time = millis()
     print("[Server] Waiting for data")
     while True:
-
         # Try to receive a message from the plane every 10 ms
         if millis() - last_time > 10:
             try:
@@ -57,8 +56,10 @@ def Handler(sub_port, pub_port):
 
                 # The count we print here is not accurate as we never unpack the BSON object to grab the id.
                 if count < 10 or count % 20 == 0:
-                    sys.stdout.write('\r')
-                    sys.stdout.write(f"[Server: {sub_port}] - Received data point {count}")
+                    sys.stdout.write("\r")
+                    sys.stdout.write(
+                        f"[Server: {sub_port}] - Received data point {count}"
+                    )
 
                 if data is not None:
                     if count < 10 or count % 20 == 0:
@@ -86,13 +87,15 @@ if __name__ == "__main__":
             config = yaml.safe_load(yml_file)
         except yaml.YAMLError as exc:
             print(exc)
-    mp.set_start_method('spawn')
+    mp.set_start_method("spawn")
 
-    data_server = mp.Process(target=Handler,
-                             args=(config["plane_pub_port"], config["ground_sub_port"]))
+    data_server = mp.Process(
+        target=Handler, args=(config["plane_pub_port"], config["ground_sub_port"])
+    )
 
-    command_server = mp.Process(target=Handler,
-                                args=(config["ground_pub_port"], config["plane_sub_port"]))
+    command_server = mp.Process(
+        target=Handler, args=(config["ground_pub_port"], config["plane_sub_port"])
+    )
 
     data_server.start()
     command_server.start()

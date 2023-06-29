@@ -2,7 +2,7 @@ import zmq
 import bson
 import yaml
 
-'''
+"""
 Sends a single command to the plane
 
 Format of the message:
@@ -13,26 +13,26 @@ Format of the message:
                 "latitude"  : latitude in degrees,
             }
 
-'''
+"""
 
 with open("config.yaml", "r") as yml_file:
     try:
         config = yaml.safe_load(yml_file)
-        start_mode         = config["start_mode"]
+        start_mode = config["start_mode"]
         peripherals_config = config["peripherals"]
-        comms_config       = config["communication"]
-        logging_config     = config["logging"]
-        devel_config       = config["development"]
-        data_format        = config["data_structure"]
+        comms_config = config["communication"]
+        logging_config = config["logging"]
+        devel_config = config["development"]
+        data_format = config["data_structure"]
 
     except yaml.YAMLError as exc:
         print(exc)
 
 message = {
-    "start"     : True,
-    "drop"      : False,
-    "longitude" : 0,
-    "latitude"  : 0,
+    "start": True,
+    "drop": False,
+    "longitude": 0,
+    "latitude": 0,
 }
 
 

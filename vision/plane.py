@@ -19,18 +19,48 @@ use_rasp_pi_ip = False
 jpeg_quality = 80
 # img_scale = 1
 ap = argparse.ArgumentParser()
-ap.add_argument("-ip", type=str, required=False, default="10.0.0.5",
-                help="IP address of the server to which the Plane will connect", )
-ap.add_argument("-port", type=str, required=False, default="COM9",
-                help="COM port that the data collector is plugged into", )
-ap.add_argument("-debug", type=bool, required=False, default=False,
-                help="Set to true if you want to see the opencv preview", )
-ap.add_argument("-cam", type=bool, required=False, default=True,
-                help="Set to true if you want to use a live camera feed", )
-ap.add_argument("-collect", type=bool, required=False, default=False,
-                help="Set to true if you want to collect real data from the serial port", )
-ap.add_argument("-save", type=bool, required=False, default=True,
-                help="Set to true if you want to save the recorded video", )
+ap.add_argument(
+    "-ip",
+    type=str,
+    required=False,
+    default="10.0.0.5",
+    help="IP address of the server to which the Plane will connect",
+)
+ap.add_argument(
+    "-port",
+    type=str,
+    required=False,
+    default="COM9",
+    help="COM port that the data collector is plugged into",
+)
+ap.add_argument(
+    "-debug",
+    type=bool,
+    required=False,
+    default=False,
+    help="Set to true if you want to see the opencv preview",
+)
+ap.add_argument(
+    "-cam",
+    type=bool,
+    required=False,
+    default=True,
+    help="Set to true if you want to use a live camera feed",
+)
+ap.add_argument(
+    "-collect",
+    type=bool,
+    required=False,
+    default=False,
+    help="Set to true if you want to collect real data from the serial port",
+)
+ap.add_argument(
+    "-save",
+    type=bool,
+    required=False,
+    default=True,
+    help="Set to true if you want to save the recorded video",
+)
 
 args = ap.parse_args()
 frequency = 20  # hertz, data accumulation rate
@@ -57,7 +87,6 @@ class Plane(Thread):
         self.running = False
 
     def run(self):
-
         global quit_flag
 
         context = zmq.Context()
@@ -86,7 +115,9 @@ class Plane(Thread):
         _, frame = cap.read()
         h, w, _ = frame.shape
 
-        video_writer = cv2.VideoWriter(f'test.mp4', cv2.VideoWriter_fourcc(*"mp4v"), 30, (h, w))
+        video_writer = cv2.VideoWriter(
+            f"test.mp4", cv2.VideoWriter_fourcc(*"mp4v"), 30, (h, w)
+        )
 
         print(f"[Plane] - Initializing camera - dimensions: {h}x{w}")
         time.sleep(1.0)
@@ -95,7 +126,6 @@ class Plane(Thread):
 
         # Working loop
         while cap.isOpened():
-
             # 1. Get new image from camera
             # 2. Get new data from sensors
             # 3. Send images and data to ground
@@ -105,12 +135,11 @@ class Plane(Thread):
                 break
 
             if args.collect:
-
-                sensor_data = ser.readline().decode('utf-8', errors='replace')
+                sensor_data = ser.readline().decode("utf-8", errors="replace")
                 sensor_data.rstrip("\n").rstrip("\r")
 
                 if sensor_data:
-                    data_list = sensor_data.split(',')
+                    data_list = sensor_data.split(",")
 
                     data = {
                         "id": count,

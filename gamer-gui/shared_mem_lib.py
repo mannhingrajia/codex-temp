@@ -6,10 +6,11 @@ w, h = 1920, 1080
 
 
 class SharedMemImagePub:
-
     def __init__(self):
         # Create a named SharedMemory object
-        shm = shared_memory.SharedMemory(create=True, name="mercury_image_pub", size=w * h * 3)
+        shm = shared_memory.SharedMemory(
+            create=True, name="mercury_image_pub", size=w * h * 3
+        )
 
         # Create a Numpy array backed by the SharedMemory
         self.im = np.ndarray((h, w, 3), dtype=np.uint8, buffer=shm.buf)
@@ -21,9 +22,8 @@ class SharedMemImagePub:
 
 # unused, but for reference. Would be used in vision and gamer gui
 class SharedMemImageSub:
-
     def __init__(self):
-        self.existing_shm = shared_memory.SharedMemory(name='mercury_image_pub')
+        self.existing_shm = shared_memory.SharedMemory(name="mercury_image_pub")
 
     def read_image(self):
         im = np.ndarray((h, w, 3), dtype=np.uint8, buffer=self.existing_shm.buf)

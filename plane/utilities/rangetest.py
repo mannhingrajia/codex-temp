@@ -11,7 +11,7 @@ socket2.connect("tcp://192.168.4.13:5556")
 socket2.setsockopt_string(zmq.SUBSCRIBE, "")
 
 count = -1
-while(1):
+while 1:
     count += 1
     time.sleep(0.5)
     print(f"sending {count}")

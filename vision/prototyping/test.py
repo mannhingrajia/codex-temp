@@ -18,7 +18,7 @@ import matplotlib.pyplot as plt
 # edge = cv2.Canny(bilateral, 150, 200)
 
 # contours = cv2.findContours(edge, cv2.RETR_TREE, cv2.CHAIN_APPROX_SIMPLE)
-# contours = contours[0] if len(contours) == 2 else contours[1] 
+# contours = contours[0] if len(contours) == 2 else contours[1]
 
 # for c in contours:
 #     if cv2.isContourConvex(c):
@@ -32,23 +32,25 @@ import matplotlib.pyplot as plt
 #             cv2.circle(frame, (cX, cY), 7, (255, 255, 255), -1)
 #             cv2.putText(frame, "center", (cX - 20, cY - 20),
 #             cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 2)
-            
+
 # cv2.imshow("edge", edge)
 # cv2.imshow("frame", frame)
 # cv2.waitKey(0)
 
+
 def get_cartesian(lat=None, lon=None):
     lat, lon = np.deg2rad(lat), np.deg2rad(lon)
-    R = 6371*1e6
+    R = 6371 * 1e6
     x = R * np.cos(lat) * np.cos(lon)
     y = R * np.cos(lat) * np.sin(lon)
     z = R * np.sin(lat)
 
     # return in
-    return x, y, z 
+    return x, y, z
+
 
 x1, y1, z1 = get_cartesian(lat=0, lon=0)
 print(x1, y1, z1)
 x2, y2, z2 = get_cartesian(lat=0, lon=0.000005)
 print(x2, y2, z2)
-print((x1-x2), y1-y2, z1-z2)
+print((x1 - x2), y1 - y2, z1 - z2)

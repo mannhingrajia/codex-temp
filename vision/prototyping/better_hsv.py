@@ -5,7 +5,16 @@ from PyQt5 import uic
 from PyQt5 import QtGui
 from PyQt5.QtCore import QSize
 from PyQt5.QtGui import QColor, QImage, QPixmap
-from PyQt5.QtWidgets import QApplication, QCheckBox, QComboBox, QFileDialog, QMainWindow, QLabel, QPushButton, QSlider
+from PyQt5.QtWidgets import (
+    QApplication,
+    QCheckBox,
+    QComboBox,
+    QFileDialog,
+    QMainWindow,
+    QLabel,
+    QPushButton,
+    QSlider,
+)
 import cv2
 import numpy as np
 import os
@@ -35,8 +44,9 @@ class MainWindow(QMainWindow):
 
     def __init__(self):
         super(MainWindow, self).__init__()
-        uic.loadUi(os.path.join(os.path.dirname(
-            __file__), "./assets/main_window.ui"), self)
+        uic.loadUi(
+            os.path.join(os.path.dirname(__file__), "./assets/main_window.ui"), self
+        )
 
         self.sliderH = self.findChild(QSlider, "sliderH")
         self.sliderS = self.findChild(QSlider, "sliderS")
@@ -73,8 +83,10 @@ class MainWindow(QMainWindow):
         self.updateHSVPreview()
 
     def loadHsvSpace(self):
-        self.imgHsvSpace = cv2.imread(os.path.join(os.path.dirname(__file__), "assets", "hsv_color.png"))
-        
+        self.imgHsvSpace = cv2.imread(
+            os.path.join(os.path.dirname(__file__), "assets", "hsv_color.png")
+        )
+
     def init_handler(self):
         self.sliderH.valueChanged.connect(self.onHChanged)
         self.sliderS.valueChanged.connect(self.onSChanged)
@@ -101,40 +113,62 @@ class MainWindow(QMainWindow):
         lower_orange = np.array(self.lowerHSV)
         upper_orange = np.array(self.upperHSV)
 
-        frame_threshold = cv2.inRange(
-            frame_HSV, lower_orange, upper_orange)
+        frame_threshold = cv2.inRange(frame_HSV, lower_orange, upper_orange)
 
-        frame_threshold = cv2.bitwise_and(self.imgHsvSpace, self.imgHsvSpace, mask=frame_threshold)
+        frame_threshold = cv2.bitwise_and(
+            self.imgHsvSpace, self.imgHsvSpace, mask=frame_threshold
+        )
         _asQImage = QImage(
-            frame_threshold.data, frame_threshold.shape[1], frame_threshold.shape[0], frame_threshold.shape[1]*3,  QtGui.QImage.Format_RGB888)
+            frame_threshold.data,
+            frame_threshold.shape[1],
+            frame_threshold.shape[0],
+            frame_threshold.shape[1] * 3,
+            QtGui.QImage.Format_RGB888,
+        )
         _asQImage = _asQImage.rgbSwapped()
-        self.previewHsvSpace.setPixmap(QPixmap.fromImage(_asQImage).scaledToWidth(self.previewMask.size().width()))
-
+        self.previewHsvSpace.setPixmap(
+            QPixmap.fromImage(_asQImage).scaledToWidth(self.previewMask.size().width())
+        )
 
     def updateHSVPreview(self):
         prevH = generateSolidColorPixmap(
-            200, 300, QColor.fromHsv(self.selectedHue, 255, 255))
+            200, 300, QColor.fromHsv(self.selectedHue, 255, 255)
+        )
         self.previewH.setPixmap(QPixmap.fromImage(prevH))
 
         prevS = generateSolidColorPixmap(
-            200, 300, QColor.fromHsv(self.selectedHue, self.selectedSaturation, 255))
+            200, 300, QColor.fromHsv(self.selectedHue, self.selectedSaturation, 255)
+        )
         self.previewS.setPixmap(QPixmap.fromImage(prevS))
 
         prevV = generateSolidColorPixmap(
-            200, 300, QColor.fromHsv(self.selectedHue, self.selectedSaturation, self.selectedValue))
+            200,
+            300,
+            QColor.fromHsv(
+                self.selectedHue, self.selectedSaturation, self.selectedValue
+            ),
+        )
         self.previewV.setPixmap(QPixmap.fromImage(prevV))
 
         if self.cboxSetMode.currentText() == "UPPER":
-            self.upperHSV = (self.selectedHue // 2,
-                             self.selectedSaturation, self.selectedValue)
+            self.upperHSV = (
+                self.selectedHue // 2,
+                self.selectedSaturation,
+                self.selectedValue,
+            )
             self.lblUpper.setText(
-                f"H {self.upperHSV[0]}; S {self.upperHSV[1]}; V {self.upperHSV[2]}")
+                f"H {self.upperHSV[0]}; S {self.upperHSV[1]}; V {self.upperHSV[2]}"
+            )
         elif self.cboxSetMode.currentText() == "LOWER":
-            self.lowerHSV = (self.selectedHue // 2,
-                             self.selectedSaturation, self.selectedValue)
+            self.lowerHSV = (
+                self.selectedHue // 2,
+                self.selectedSaturation,
+                self.selectedValue,
+            )
             self.lblLower.setText(
-                f"H {self.lowerHSV[0]}; S {self.lowerHSV[1]}; V {self.lowerHSV[2]}")
-        
+                f"H {self.lowerHSV[0]}; S {self.lowerHSV[1]}; V {self.lowerHSV[2]}"
+            )
+
         self.updateMask()
         self.updatePreviewHsvSpace()
 
@@ -145,12 +179,17 @@ class MainWindow(QMainWindow):
         self.imgRaw = img
 
         _imgAsQImg = QImage(
-            self.imgRaw.data, self.imgRaw.shape[1], self.imgRaw.shape[0], QImage.Format_RGB888).rgbSwapped()
+            self.imgRaw.data,
+            self.imgRaw.shape[1],
+            self.imgRaw.shape[0],
+            QImage.Format_RGB888,
+        ).rgbSwapped()
 
         # self.imgRaw = img.scaled(200,100, QtCore.KeepAspectRatio)
         # self.imgRaw = img.scaledToHeight(self.previewMask.size().height())
-        self.previewRaw.setPixmap(QPixmap.fromImage(
-            _imgAsQImg).scaledToWidth(self.previewRaw.size().width()))
+        self.previewRaw.setPixmap(
+            QPixmap.fromImage(_imgAsQImg).scaledToWidth(self.previewRaw.size().width())
+        )
 
     def updateMask(self):
         if self.imgRaw is None:
@@ -160,25 +199,36 @@ class MainWindow(QMainWindow):
         lower_orange = np.array(self.lowerHSV)
         upper_orange = np.array(self.upperHSV)
 
-        frame_threshold = cv2.inRange(
-            frame_HSV, lower_orange, upper_orange)
+        frame_threshold = cv2.inRange(frame_HSV, lower_orange, upper_orange)
 
         if self.cboxErode.isChecked():
             _kernel = self.sliderErotion.value()
-            frame_threshold = cv2.erode(frame_threshold, np.ones((_kernel, _kernel), dtype=np.uint8))
-        
+            frame_threshold = cv2.erode(
+                frame_threshold, np.ones((_kernel, _kernel), dtype=np.uint8)
+            )
+
         if self.cboxDilate.isChecked():
             _kernel = self.sliderDilation.value()
-            frame_threshold = cv2.dilate(frame_threshold, np.ones((_kernel, _kernel), dtype=np.uint8))
+            frame_threshold = cv2.dilate(
+                frame_threshold, np.ones((_kernel, _kernel), dtype=np.uint8)
+            )
 
         self.updateMaskedRaw(frame_threshold)
         frame_threshold = cv2.cvtColor(frame_threshold, cv2.COLOR_GRAY2RGB)
 
         _asQImage = QImage(
-            frame_threshold.data, frame_threshold.shape[1], frame_threshold.shape[0], frame_threshold.shape[1]*3,  QtGui.QImage.Format_RGB888)
+            frame_threshold.data,
+            frame_threshold.shape[1],
+            frame_threshold.shape[0],
+            frame_threshold.shape[1] * 3,
+            QtGui.QImage.Format_RGB888,
+        )
         _asQImage = _asQImage.rgbSwapped()
-        self.previewMask.setPixmap(QPixmap.fromImage(_asQImage).scaledToHeight(self.previewMask.size().height()))
-
+        self.previewMask.setPixmap(
+            QPixmap.fromImage(_asQImage).scaledToHeight(
+                self.previewMask.size().height()
+            )
+        )
 
     def updateMaskedRaw(self, masking):
         if self.imgRaw is None:
@@ -186,12 +236,18 @@ class MainWindow(QMainWindow):
 
         frame_threshold = cv2.bitwise_and(self.imgRaw, self.imgRaw, mask=masking)
         _asQImage = QImage(
-            frame_threshold.data, frame_threshold.shape[1], frame_threshold.shape[0], frame_threshold.shape[1]*3,  QtGui.QImage.Format_RGB888)
+            frame_threshold.data,
+            frame_threshold.shape[1],
+            frame_threshold.shape[0],
+            frame_threshold.shape[1] * 3,
+            QtGui.QImage.Format_RGB888,
+        )
         _asQImage = _asQImage.rgbSwapped()
-        self.previewMaskedRaw.setPixmap(QPixmap.fromImage(_asQImage).scaledToHeight(self.previewMaskedRaw.size().height()))
-
-
-
+        self.previewMaskedRaw.setPixmap(
+            QPixmap.fromImage(_asQImage).scaledToHeight(
+                self.previewMaskedRaw.size().height()
+            )
+        )
 
     # =========== EVENT HANDLER ===========
 
@@ -237,7 +293,12 @@ class MainWindow(QMainWindow):
     def onBtnOpenClicked(self):
         options = QFileDialog.Options()
         fileName, _ = QFileDialog.getOpenFileName(
-            self, "QFileDialog.getOpenFileName()", "", "All Files (*);;Jpeg (*.jpeg);;BMP (*.bmp)", options=options)
+            self,
+            "QFileDialog.getOpenFileName()",
+            "",
+            "All Files (*);;Jpeg (*.jpeg);;BMP (*.bmp)",
+            options=options,
+        )
         if not fileName:
             return
         # self.srcQimg = QImage(fileName=fileName, format=QImage.Format_RGB32)

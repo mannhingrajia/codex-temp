@@ -19,12 +19,13 @@
 #
 import zmq
 import time
+
 context = zmq.Context()
 socket = context.socket(zmq.PUB)
 socket.bind("tcp://192.168.4.13:5556")
 
 count = -1
-while(1):
+while 1:
     count += 1
     time.sleep(0.5)
     print(count)

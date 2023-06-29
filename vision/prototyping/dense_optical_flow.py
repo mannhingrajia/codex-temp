@@ -13,11 +13,15 @@ import cv2
 import numpy as np
 
 
-method = cv2.optflow.calcOpticalFlowSparseToDense  # python refuses to recognize the optflow import so whatever
+method = (
+    cv2.optflow.calcOpticalFlowSparseToDense
+)  # python refuses to recognize the optflow import so whatever
 sample_frequency = 30  # read every sample_frequency pixels for their optical flow instead of all of them
 
 
-def dense_optical_flow(old_frame, new_frame, fov, fps, altitude, pixels_on_axis, effective_pixel_cover):
+def dense_optical_flow(
+    old_frame, new_frame, fov, fps, altitude, pixels_on_axis, effective_pixel_cover
+):
     """
     Calculates the ground speed of an airplane camera pointed straight down, given two frames, altitude and other
     constants.
@@ -32,7 +36,9 @@ def dense_optical_flow(old_frame, new_frame, fov, fps, altitude, pixels_on_axis,
            otherwise the proportion of the screen that is not distorted
     :return: the estimated ground speed in meters/second
     """
-    assert old_frame.shape == new_frame.shape, "old_frame and new_frame must have the same shape"
+    assert (
+        old_frame.shape == new_frame.shape
+    ), "old_frame and new_frame must have the same shape"
     height, width = old_frame.shape[:2]
     old_frame_c = old_frame.copy()
     new_frame_c = new_frame.copy()
@@ -49,6 +55,14 @@ def dense_optical_flow(old_frame, new_frame, fov, fps, altitude, pixels_on_axis,
             total_y += flow[y, x, 1]
     averaged_x = total_x / samples
     averaged_y = total_y / samples
-    magnitude = np.sqrt(averaged_x ** 2 + averaged_y ** 2)
+    magnitude = np.sqrt(averaged_x**2 + averaged_y**2)
 
-    return fps * magnitude * fov * np.pi / 180 * altitude / (pixels_on_axis * effective_pixel_cover)
+    return (
+        fps
+        * magnitude
+        * fov
+        * np.pi
+        / 180
+        * altitude
+        / (pixels_on_axis * effective_pixel_cover)
+    )

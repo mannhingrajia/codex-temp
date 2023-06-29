@@ -1,0 +1,12 @@
+#!/bin/bash
+
+# Run Black code checker
+black --check .
+
+# Check exit status
+if [[ $? -eq 0 ]]; then
+  echo "Formatter check passed!"
+else
+  echo "Formatter check failed. Please run 'black .' to format your code, add and commit again."
+  exit 1
+fi

@@ -8,6 +8,7 @@ import os.path as path
 import os
 import pickle
 import math
+
 # import paho.mqtt.client as mqtt
 import redis
 import json
@@ -17,18 +18,20 @@ from sklearn.metrics import silhouette_score
 from yolov7.angel import Angel
 from queue import Queue
 from threading import Thread
+
 # from multiprocessing import Queue
 # from multiprocessing import shared_memory
 # from multiprocessing import Process
 
-class DEFAULTS:
 
+class DEFAULTS:
     average_lat = 31.9686
-    average_alt = 215 # Height from sea level [m]
+    average_alt = 215  # Height from sea level [m]
     debug = True
     show_result = True
     thresh = 10
     noise_atten = 50
+
 
 class COLOURS:
     # Threshold values in HSV for classifying a disk's colour
@@ -52,35 +55,35 @@ class COLOURS:
     purple_high = np.array([255, 255, 255])
     purple_low = np.array([0, 0, 0])
 
+
 class DiskList:
     # stupid object that is a list of disks so that pickle can picklify a list of objects
     def __init__(self, disks):
         self.disks = disks
 
+
 # Converting lat/long to cartesian
 class Disk:
-
     def __init__(self, id, x, y, colour):
-
         self.id = id
         self.x = x
         self.y = y
         self.colour = colour
 
+
 class DetectedDisk:
-    '''
+    """
     Class to store representations of a detected disk.
     Currently these come from a basic computer vision script, but eventually will come from a machine learning model
 
     Future work includes identifying which cluster each disk belongs to, in order to more efficienly run
     the processing algorithm.
-    '''
+    """
 
     def __init__(self, id, x, y, angle, colour):
-
-        self.id    = id
-        self.x     = x
-        self.y     = y
+        self.id = id
+        self.x = x
+        self.y = y
         self.angle = angle
         self.colour = colour
 
@@ -91,35 +94,39 @@ class DetectedDisk:
     def __ne__(self, other):
         return not self.__eq__(other)
 
+
 class PredictedLandingZone:
-    '''
+    """
     Class to store representations of a predicted landing zone, which come from two detected disks being run through the
     processing algorithm. Lat and Lon both come from the cartesian positions of the disks and could have accumulated errors due to
     the approximation we use for the conversion.
-    '''
+    """
 
     def __init__(self, id, lat, lon, colour):
-
-        self.id    = id
-        self.lat   = lat
-        self.lon   = lon
+        self.id = id
+        self.lat = lat
+        self.lon = lon
         self.colour = colour
+
 
 plots = True
 pickle_file_name = "points.pickle"
-pickle_file_path = path.join(path.dirname(path.dirname(path.abspath(__file__))), pickle_file_name)
+pickle_file_path = path.join(
+    path.dirname(path.dirname(path.abspath(__file__))), pickle_file_name
+)
 print(f"Will save disks to {pickle_file_path}")
 if path.isfile(pickle_file_path):
     os.remove(pickle_file_path)
 
+
 def x_algorithm(x1, y1, theta1, x2, y2, theta2):
-    '''
+    """
     Geometry at the core of the X algorithm, written in a separate function cause I tried to make it run faster but failed lol.
     Takes in the relative cartesian position of the camera from the starting point and the angles between the camera and the disks.
     Returns the relative cartesian position of the landing zone from the starting point, to be converted to GPS coordinates.
 
     A better breakdown of how this works can be seen in the x.py script.
-    '''
+    """
 
     m1 = -np.tan(theta1)
     m2 = -np.tan(theta2)
@@ -130,7 +137,6 @@ def x_algorithm(x1, y1, theta1, x2, y2, theta2):
     y = m1 * x + (y1 - m1 * x1)
 
     if x > 10000 or x < -10000:
-
         if False:
             print("Found outlier")
             print(f"t1:{theta1} t2:{theta2}")
@@ -141,21 +147,26 @@ def x_algorithm(x1, y1, theta1, x2, y2, theta2):
 
     return -x, y
 
+
 def on_connect(client, userdata, flags, rc):
-    ''' Connect to MQTT broker, subscribe to Atlas topic'''
+    """Connect to MQTT broker, subscribe to Atlas topic"""
     print("Connected with result code: " + str(rc))
     client.subscribe("topic/atlas")
 
+
 def on_message(userdata, client, msg):
-    ''' Callback function for when a message is received from Atlas'''
+    """Callback function for when a message is received from Atlas"""
     print(msg.topic + " " + str(msg.payload))
     data = json.loads(msg.payload)
 
     global data_packet
-    data_packet = atlas_classes.AtlasDataPacket(data["latitude"], data["longitude"], data["altitude"], None)
+    data_packet = atlas_classes.AtlasDataPacket(
+        data["latitude"], data["longitude"], data["altitude"], None
+    )
 
-class Vision():
-    '''
+
+class Vision:
+    """
     An object that will be created in the ground telemetry script
     the "analyze" function should be called on every loop and takes in the newest frame and set of flight data, specifically GPS coordinates.
     these values will be converted to a relative plane location in meters (cartesian) and processed into a predicted landing zone.
@@ -170,10 +181,9 @@ class Vision():
     List of predicted locations (GPS locations) --[get_predictions]-->
     Center of cluster of predicted locations ---> PADA
     #@TODO write this out better
-    '''
+    """
 
     def __init__(self, lat_0, lon_0):
-
         self.lat_0 = lat_0
         self.lon_0 = lon_0
 
@@ -189,11 +199,11 @@ class Vision():
         self.angel.setup()
 
     def analyze(self, image, lat, lon):
-        '''        '''
+        """ """
 
         # convert the current lat lon into relative cartesian to the starting point
         h, w, _ = image.shape
-        x, y    = self.__gps2cartesian(lat, lon)
+        x, y = self.__gps2cartesian(lat, lon)
 
         # iterate through all detections
         for cX, cY in self.angel.predict(image):
@@ -203,28 +213,34 @@ class Vision():
 
             # line between disk and center of frame
 
-            v1 = np.array([cX-w/2, cY-h/2])
+            v1 = np.array([cX - w / 2, cY - h / 2])
             v2 = np.array([1, 0])
             dot = np.dot(v1, v2)
-            det = v1[0]*v2[1] - v1[1]*v2[0]
+            det = v1[0] * v2[1] - v1[1] * v2[0]
 
             # angle between disk and center of frame
-            #angle = np.arctan2(cY - h/2, cX - w/2)
+            # angle = np.arctan2(cY - h/2, cX - w/2)
             angle = math.atan2(det, dot)
 
             # maybe this is hacky but it works
             if angle < 0:
-                angle += 2*np.pi
+                angle += 2 * np.pi
 
             # record colur of disk, the current gps reading, and the angle
-            colour = [int(image[cY, cX][0]), int(image[cY, cX][1]), int(image[cY, cX][2])]
-            cv2.line(image, (int(w/2), int(h/2)), (cX+1, cY+1), (0, 0, 255), 3)
+            colour = [
+                int(image[cY, cX][0]),
+                int(image[cY, cX][1]),
+                int(image[cY, cX][2]),
+            ]
+            cv2.line(image, (int(w / 2), int(h / 2)), (cX + 1, cY + 1), (0, 0, 255), 3)
 
-            detected_disk = DetectedDisk(len(self.detected_disks),
-                                            round(x.real, 7),
-                                            round(y.real,7),
-                                            round(angle, 4),
-                                            colour)
+            detected_disk = DetectedDisk(
+                len(self.detected_disks),
+                round(x.real, 7),
+                round(y.real, 7),
+                round(angle, 4),
+                colour,
+            )
 
             # @TODO: Identify which disk is which
             # This can rely on the colour of the disk and position. We only want to iterate on the same disk for our process loop.
@@ -241,7 +257,14 @@ class Vision():
                 self.detected_disks.append(detected_disk)
 
             if DEFAULTS.debug:
-                cv2.imshow('input', cv2.resize(image, (int(1920/2), int(1080/2)), interpolation=cv2.INTER_AREA))
+                cv2.imshow(
+                    "input",
+                    cv2.resize(
+                        image,
+                        (int(1920 / 2), int(1080 / 2)),
+                        interpolation=cv2.INTER_AREA,
+                    ),
+                )
                 cv2.waitKey(1)
 
                 # self.plot()
@@ -249,18 +272,21 @@ class Vision():
         return detected_disk
 
     def process(self, rds, detected_disk):
-        '''
+        """
         Takes current detected disk and runs it against all the ones we've previously recorded in order to generate new predicted points.
-        '''
+        """
 
         # run the X algorithm against every recorded disk and add the results to memory
         if len(self.detected_disks) > 2:
-
-            x1, y1, theta1, colour1 = detected_disk.x, detected_disk.y, detected_disk.angle, detected_disk.colour
+            x1, y1, theta1, colour1 = (
+                detected_disk.x,
+                detected_disk.y,
+                detected_disk.angle,
+                detected_disk.colour,
+            )
 
             for disk in self.detected_disks:
                 if colour1 == disk.colour:
-
                     x2, y2, theta2 = disk.x, disk.y, disk.angle
                     x, y = x_algorithm(x1, y1, theta1, x2, y2, theta2)
 
@@ -269,18 +295,19 @@ class Vision():
 
                     lat, lon = self.__cartesian2gps(x, y)
 
-                    landing_zone = PredictedLandingZone(len(self.landing_zones), lat, lon, disk.colour)
+                    landing_zone = PredictedLandingZone(
+                        len(self.landing_zones), lat, lon, disk.colour
+                    )
                     self.landing_zones.append(landing_zone)
 
                     prediction_dict = {
-                        'lat': lat,
-                        'long': lon,
-                        'human': False,
-                        'colour': hex_colour(disk.colour)
+                        "lat": lat,
+                        "long": lon,
+                        "human": False,
+                        "colour": hex_colour(disk.colour),
                     }
 
-                    rds.publish('target_prediction', json.dumps(prediction_dict))
-
+                    rds.publish("target_prediction", json.dumps(prediction_dict))
 
         # uncomment to add a useless line of dots
 
@@ -300,7 +327,9 @@ class Vision():
 
             xs.append(x / 10.0)
             ys.append(y / 10.0)
-            colours.append(self.__invert_colour(self.__flip_colour(landing_zone.colour)))
+            colours.append(
+                self.__invert_colour(self.__flip_colour(landing_zone.colour))
+            )
 
         plt.title("Predicted Landing Zones")
         plt.xlabel("Relative Horizontal Displacement (m)")
@@ -310,9 +339,9 @@ class Vision():
         plt.show()
 
     def get_predictions(self):
-        '''
+        """
         Uses stats to generate a final list of the landing zones based on the list of predicted landing zones.
-        '''
+        """
 
         latitudes = []
         longitudes = []
@@ -320,7 +349,6 @@ class Vision():
 
         print(len(self.landing_zones), "landing zones detected")
         for landing_zone in self.landing_zones:
-
             latitudes.append(landing_zone.lat)
             longitudes.append(landing_zone.lon)
             colours.append(self.__flip_colour(landing_zone.colour))
@@ -356,7 +384,9 @@ class Vision():
             print(silhouette_avg)
             num_clusters = range_n_clusters[optimal_cluster_num]
 
-            kmeans = KMeans(range_n_clusters[optimal_cluster_num], random_state=0, n_init=10).fit(X)
+            kmeans = KMeans(
+                range_n_clusters[optimal_cluster_num], random_state=0, n_init=10
+            ).fit(X)
             print("the number of clusters is " + str(num_clusters))
             cluster_centers = kmeans.cluster_centers_
             cluster_labels = kmeans.labels_
@@ -366,20 +396,28 @@ class Vision():
             for cluster_index in range(num_clusters):
                 # print(f"indexes of points in cluster {cluster_index}: {np.where(cluster_labels==cluster_index)[0]}")
                 # get the index in our data (estimated_x or y) that are in certain clusters so we can match the colour
-                index = np.where(cluster_labels==cluster_index)[0][0]
+                index = np.where(cluster_labels == cluster_index)[0][0]
                 cluster_colour = colours[index]
                 cluster_center = cluster_centers[cluster_index]
-                disk_list.append(Disk(cluster_index, cluster_center[0], cluster_center[1], cluster_colour))
-                print(f"Colour: {cluster_colour}, location: {cluster_centers[cluster_index]}")
+                disk_list.append(
+                    Disk(
+                        cluster_index,
+                        cluster_center[0],
+                        cluster_center[1],
+                        cluster_colour,
+                    )
+                )
+                print(
+                    f"Colour: {cluster_colour}, location: {cluster_centers[cluster_index]}"
+                )
 
             disk_list_obj = DiskList(disk_list)
 
-            with open(pickle_file_path, 'wb') as f:
+            with open(pickle_file_path, "wb") as f:
                 pickle.dump(disk_list_obj, f)
             print(f"Wrote {num_clusters} disks to {pickle_file_path}")
 
-        except (ValueError):
-
+        except ValueError:
             kmeans = KMeans(1, random_state=0).fit(X)
             print("the number of clusters is 1")
             print(kmeans.cluster_centers_)
@@ -389,7 +427,12 @@ class Vision():
             plt.scatter(latitudes, longitudes, c=np.array(colours) / -255.0, marker=".")
 
             for cluster_index in range(num_clusters):
-                plt.scatter(cluster_centers[cluster_index][0], cluster_centers[cluster_index][1], c=[(0,0,0)], marker="x")
+                plt.scatter(
+                    cluster_centers[cluster_index][0],
+                    cluster_centers[cluster_index][1],
+                    c=[(0, 0, 0)],
+                    marker="x",
+                )
 
             plt.show()
 
@@ -404,10 +447,12 @@ class Vision():
     def __invert_colour(self, colour):
         # inverts the colour in a 3-tuple
 
-        return (colour[0], 255- colour[1], colour[2])
+        return (colour[0], 255 - colour[1], colour[2])
 
-    def __gps2cartesian(self, lat, lon, avelat = DEFAULTS.average_lat, alt = DEFAULTS.average_alt):
-        '''
+    def __gps2cartesian(
+        self, lat, lon, avelat=DEFAULTS.average_lat, alt=DEFAULTS.average_alt
+    ):
+        """
         Takes in two GPS positions and calculates the cartesian distances between them
 
         rough radius for plane in fort worth, texas = 6372.394
@@ -416,45 +461,64 @@ class Vision():
         B  = Latitude
         r1 = radius at equator
         r2 = radius at pole
-        '''
+        """
 
         starting_lat = self.lat_0
         starting_lon = self.lon_0
 
         # return x, y
-        radiusatlocation = math.sqrt((((((6378.137**2)*math.cos(avelat))**2)
-                           + ((6356.752**2)*math.sin(avelat))**2))
-                           /(((6378.137*math.cos(avelat))**2)
-                           + ((6356.752*math.sin(avelat))**2)))
+        radiusatlocation = math.sqrt(
+            (
+                (
+                    (((6378.137**2) * math.cos(avelat)) ** 2)
+                    + ((6356.752**2) * math.sin(avelat)) ** 2
+                )
+            )
+            / (
+                ((6378.137 * math.cos(avelat)) ** 2)
+                + ((6356.752 * math.sin(avelat)) ** 2)
+            )
+        )
 
         # print('Radius in m at location =', radiusatlocation)
 
-        x = radiusatlocation * (lon - starting_lon)*(math.pi/180) * 1000
-        y = radiusatlocation * (lat - starting_lat)*(math.pi/180) * 1000
+        x = radiusatlocation * (lon - starting_lon) * (math.pi / 180) * 1000
+        y = radiusatlocation * (lat - starting_lat) * (math.pi / 180) * 1000
 
         return x, y
 
-    def __cartesian2gps(self, x, y, avelat = DEFAULTS.average_lat, alt = DEFAULTS.average_alt):
-
+    def __cartesian2gps(
+        self, x, y, avelat=DEFAULTS.average_lat, alt=DEFAULTS.average_alt
+    ):
         # just the opposite of gps2cartesian
 
         starting_lat = self.lat_0
         starting_lon = self.lon_0
 
-        radiusatlocation = math.sqrt((((((6378.137**2)*math.cos(avelat))**2)
-                            + ((6356.752**2)*math.sin(avelat))**2))
-                            /(((6378.137*math.cos(avelat))**2)
-                            + ((6356.752*math.sin(avelat))**2)))
+        radiusatlocation = math.sqrt(
+            (
+                (
+                    (((6378.137**2) * math.cos(avelat)) ** 2)
+                    + ((6356.752**2) * math.sin(avelat)) ** 2
+                )
+            )
+            / (
+                ((6378.137 * math.cos(avelat)) ** 2)
+                + ((6356.752 * math.sin(avelat)) ** 2)
+            )
+        )
 
         # print('Radius in m at location =', radiusatlocation)
 
-        lon = x / (radiusatlocation*(math.pi/180) * 1000) + starting_lon
-        lat = y / (radiusatlocation*(math.pi/180) * 1000) + starting_lat
+        lon = x / (radiusatlocation * (math.pi / 180) * 1000) + starting_lon
+        lat = y / (radiusatlocation * (math.pi / 180) * 1000) + starting_lat
 
         return lon, lat
 
+
 def hex_colour(rgb):
-    return '#%02x%02x%02x' % rgb
+    return "#%02x%02x%02x" % rgb
+
 
 def analyse_frame(rds, vis, q):
     while True:
@@ -466,28 +530,49 @@ def analyse_frame(rds, vis, q):
         else:
             time.sleep(0.05)
 
+
 def get_gps_data_from_timestamp(rds, timestamp):
     """
     Find the closest timestamp key in the 'gps' hash in Redis and get its value
     """
     # Find the closest timestamp less than or equal to the given timestamp
-    lower_timestamp, lower_data = rds.xrange("gps", min='-', max=str(timestamp), count=1)[0]
-        # Find the closest timestamp greater than the given timestamp
-    upper_timestamp, upper_data = rds.xrange("gps", min=str(timestamp), max='+', count=1)[0]
+    lower_timestamp, lower_data = rds.xrange(
+        "gps", min="-", max=str(timestamp), count=1
+    )[0]
+    # Find the closest timestamp greater than the given timestamp
+    upper_timestamp, upper_data = rds.xrange(
+        "gps", min=str(timestamp), max="+", count=1
+    )[0]
 
     # redis adds -0 to the end of the stream ids for some reason
-    lower_timestamp, upper_timestamp = int(lower_timestamp[:-2]), int(upper_timestamp[:-2])
+    lower_timestamp, upper_timestamp = int(lower_timestamp[:-2]), int(
+        upper_timestamp[:-2]
+    )
     # get latitude, longitude, bearing from the data
-    lower_lat, lower_long, lower_bearing = float(lower_data.get("latitude")), float(lower_data.get("longitude")), float(lower_data.get("bearing"))
-    upper_lat, upper_long, upper_bearing = float(upper_data.get("latitude")), float(upper_data.get("longitude")), float(upper_data.get("bearing"))
+    lower_lat, lower_long, lower_bearing = (
+        float(lower_data.get("latitude")),
+        float(lower_data.get("longitude")),
+        float(lower_data.get("bearing")),
+    )
+    upper_lat, upper_long, upper_bearing = (
+        float(upper_data.get("latitude")),
+        float(upper_data.get("longitude")),
+        float(upper_data.get("bearing")),
+    )
     # interpolate between the two points using timestamp
-    lat = lower_lat + (upper_lat - lower_lat) * (timestamp - lower_timestamp) / (upper_timestamp - lower_timestamp)
-    long = lower_long + (upper_long - lower_long) * (timestamp - lower_timestamp) / (upper_timestamp - lower_timestamp)
-    bearing = lower_bearing + (upper_bearing - lower_bearing) * (timestamp - lower_timestamp) / (upper_timestamp - lower_timestamp)
+    lat = lower_lat + (upper_lat - lower_lat) * (timestamp - lower_timestamp) / (
+        upper_timestamp - lower_timestamp
+    )
+    long = lower_long + (upper_long - lower_long) * (timestamp - lower_timestamp) / (
+        upper_timestamp - lower_timestamp
+    )
+    bearing = lower_bearing + (upper_bearing - lower_bearing) * (
+        timestamp - lower_timestamp
+    ) / (upper_timestamp - lower_timestamp)
     return lat, long, bearing
 
-class VisionWorker(Thread):
 
+class VisionWorker(Thread):
     def __init__(self, queue, rds, vis):
         Thread.__init__(self)
         self.q = queue
@@ -504,8 +589,9 @@ class VisionWorker(Thread):
             else:
                 time.sleep(0.05)
 
+
 def main():
-    ''' initializing data queue for processing'''
+    """initializing data queue for processing"""
     q = Queue()
 
     lat_0 = 32.7554883
@@ -514,9 +600,9 @@ def main():
     # initialize vision object at starting coordinates
     vis = Vision(lat_0, lon_0)
 
-    rds = redis.Redis(host='127.0.0.1', port=6379, decode_responses=True)
+    rds = redis.Redis(host="127.0.0.1", port=6379, decode_responses=True)
     listener = rds.pubsub()
-    listener.subscribe('image')
+    listener.subscribe("image")
 
     # p = Process(target=analyse_frame, args=(rds, vis, q))
     # p.start()
@@ -536,6 +622,7 @@ def main():
         q.put((frame, timestamp))
         print("image added to queue")
         time.sleep(0.05)
+
 
 if __name__ == "__main__":
     main()

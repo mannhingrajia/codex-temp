@@ -12,14 +12,15 @@ Whenever it "hears" a new data point, it will pass it along, otherwise it just s
 import zmq
 import time
 import sys
-print (sys.version)
+
+print(sys.version)
 
 import multiprocessing as mp
 from helper import CONSTANTS, millis
 
 
 def Handler(sub_port, pub_port):
-    '''
+    """
     Function that endlessly passes data from one node to another.
 
     :param str sub_port: The port to listen on for data
@@ -28,7 +29,7 @@ def Handler(sub_port, pub_port):
     Example:
     Reads data from the plane's publisher, and publishes it to the ground's subscriber.
     [Plane: plane_pub] -> [Server: data_sub -> data_pub] -> [Ground: ground_sub]
-    '''
+    """
 
     data = None
     context = zmq.Context()
@@ -56,14 +57,13 @@ def Handler(sub_port, pub_port):
     print("starting handler")
 
     while True:
-
         # Try to receive a message from the plane every 10 ms
         try:
             data = sub.recv()
             count += 1
 
             # The count we print here is not accurate as we never unpack the BSON object to grab the id.
-            sys.stdout.write('\r')
+            sys.stdout.write("\r")
             sys.stdout.write(f"[Server: {sub_port}] - Recieved data point {count}")
 
             if data is not None:
@@ -83,13 +83,11 @@ def Handler(sub_port, pub_port):
             continue
 
 
-
 if __name__ == "__main__":
-
-    mp.set_start_method('spawn')
+    mp.set_start_method("spawn")
     # spirit publishes 5555 and mercury reads 5557
     # gamer gui publishes 5558, spirit reads 5556
-    data_server = mp.Process(target = Handler, args= (5555, 5557))
-    command_server = mp.Process(target = Handler, args =(5558, 5556))
+    data_server = mp.Process(target=Handler, args=(5555, 5557))
+    command_server = mp.Process(target=Handler, args=(5558, 5556))
     data_server.start()
     command_server.start()

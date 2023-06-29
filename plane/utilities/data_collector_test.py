@@ -5,11 +5,10 @@ ser = serial.Serial("COM9", baudrate=115200, timeout=0)
 
 count = 0
 while True:
-    
-    sensor_data = ser.readline().decode('utf-8', errors='replace')
+    sensor_data = ser.readline().decode("utf-8", errors="replace")
     sensor_data.rstrip("\n").rstrip("\r")
     if sensor_data:
-        data_list = sensor_data.split(',')
+        data_list = sensor_data.split(",")
 
         data = {
             "id": count,

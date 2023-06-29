@@ -26,18 +26,48 @@ use_fake_vid = True
 jpeg_quality = 80
 # img_scale = 1
 ap = argparse.ArgumentParser()
-ap.add_argument("-ip", type=str, required=False, default="10.0.0.5",
-                help="IP address of the server to which the Plane will connect", )
-ap.add_argument("-port", type=str, required=False, default="COM9",
-                help="COM port that the data collector is plugged into", )
-ap.add_argument("-debug", type=bool, required=False, default=False,
-                help="Set to true if you want to see the opencv preview", )
-ap.add_argument("-cam", type=bool, required=False, default=False,
-                help="Set to true if you want to use a live camera feed", )
-ap.add_argument("-collect", type=bool, required=False, default=False,
-                help="Set to true if you want to collect real data from the serial port", )
-ap.add_argument("-save", type=bool, required=False, default=True,
-                help="Set to true if you want to save the recorded video", )
+ap.add_argument(
+    "-ip",
+    type=str,
+    required=False,
+    default="10.0.0.5",
+    help="IP address of the server to which the Plane will connect",
+)
+ap.add_argument(
+    "-port",
+    type=str,
+    required=False,
+    default="COM9",
+    help="COM port that the data collector is plugged into",
+)
+ap.add_argument(
+    "-debug",
+    type=bool,
+    required=False,
+    default=False,
+    help="Set to true if you want to see the opencv preview",
+)
+ap.add_argument(
+    "-cam",
+    type=bool,
+    required=False,
+    default=False,
+    help="Set to true if you want to use a live camera feed",
+)
+ap.add_argument(
+    "-collect",
+    type=bool,
+    required=False,
+    default=False,
+    help="Set to true if you want to collect real data from the serial port",
+)
+ap.add_argument(
+    "-save",
+    type=bool,
+    required=False,
+    default=True,
+    help="Set to true if you want to save the recorded video",
+)
 
 args = ap.parse_args()
 frequency = 5  # hertz, data accumulation rate
@@ -59,7 +89,9 @@ class Plane(Thread):
         else:
             self.ip = socket.gethostbyname(socket.gethostname())
             self.groundip = self.ip
-        self.data_pub_port = 5555  # these first two are mirrored from Dash, since they are pub sub pairs
+        self.data_pub_port = (
+            5555  # these first two are mirrored from Dash, since they are pub sub pairs
+        )
         self.data_sub_port = 5554
         self.plane_sub_address = f"tcp://{self.groundip}:{self.data_sub_port}"
         self.plane_pub_address = f"tcp://{self.ip}:{self.data_pub_port}"
@@ -70,7 +102,9 @@ class Plane(Thread):
         self.running = False
 
     def run(self):
-        vid_cap = "test_0.mp4" if use_fake_vid else 0  # use webcam or a video depending on the webcam flag
+        vid_cap = (
+            "test_0.mp4" if use_fake_vid else 0
+        )  # use webcam or a video depending on the webcam flag
         cap = cv2.VideoCapture(vid_cap)
 
         global quit_flag
@@ -102,14 +136,14 @@ class Plane(Thread):
             print(f"[Plane] I don't think I'm being run on a pi")
 
         # Multiprocessing setup
-        mp.set_start_method('spawn')
+        mp.set_start_method("spawn")
 
         # We use a text file to communicate between the PADA and this script as
         # the pada code is called in Python 2.7, and this process does not allow
         # for Queue objects to be passed through (not serializable)
 
         # Convince ourselves auto is False
-        with open('auto.json', 'w', encoding='utf-8') as f:
+        with open("auto.json", "w", encoding="utf-8") as f:
             json.dump({"auto": False}, f, ensure_ascii=False, indent=4)
 
         # Final setup
@@ -122,7 +156,6 @@ class Plane(Thread):
 
         # Working loop
         while cap.isOpened():
-
             # 1. Get new image from camera
             # 2. Get new data from sensors
             # 3. Send images and data to ground
@@ -133,14 +166,13 @@ class Plane(Thread):
                 data = None
                 # Actual code
                 if not fake_data:
-
-                    sensor_data = ser.readline().decode('utf-8', errors='replace')
+                    sensor_data = ser.readline().decode("utf-8", errors="replace")
                     sensor_data.rstrip("\n").rstrip("\r")
 
                     # Split input string into a list of strings, and pack into a dictionary sequentially.
                     # It is up to us to make sure the input data is formatted the same as DATA_DICT
                     if sensor_data:
-                        data_list = sensor_data.split(',')
+                        data_list = sensor_data.split(",")
 
                         data = CONSTANTS.DATA_DICT
                         for i, type in enumerate(data.keys()):
@@ -158,9 +190,9 @@ class Plane(Thread):
                     break
 
                 vision_res = analyze_frame(frame)
-                data['target_dist'] = vision_res  # None or a number
-                data['id'] = count
-                data['time'] = millis()
+                data["target_dist"] = vision_res  # None or a number
+                data["id"] = count
+                data["time"] = millis()
                 count += 1
 
                 # BSONerize it
@@ -169,7 +201,7 @@ class Plane(Thread):
                 # Send data
                 plane_pub.send(bson_data)
 
-                sys.stdout.write('\r')
+                sys.stdout.write("\r")
                 sys.stdout.write(f"[Plane] - Sent data point {count}")
                 sys.stdout.flush()
 
@@ -202,7 +234,6 @@ class Plane(Thread):
 
                 # We'll wait for the pada to be done, then we can release the servos.
                 else:
-
                     if self.check_auto():
                         print("[Plane] - Releasing PADA")
                         pada_initing = False
@@ -214,7 +245,6 @@ class Plane(Thread):
                     last_time = millis()
 
     def move_servos(self, common, unique):
-
         # Init
         pwm = pigpio.pi()
         pwm.set_mode(CONSTANTS.COMMON_PIN, pigpio.OUTPUT)
@@ -234,7 +264,6 @@ class Plane(Thread):
         pwm.set_PWM_frequency(CONSTANTS.UNIQUE_PIN, 0)
 
     def release(self, wait=3):
-
         # Please run this in a separate process to not bog up data acquisition
         self.move_servos(CONSTANTS.COMMON_OPEN, CONSTANTS.UNIQUE_OPEN)
         time.sleep(wait)
@@ -244,15 +273,14 @@ class Plane(Thread):
         os.system("bash zapdos.sh")
 
     def set_drop_location(self, data: dict = None):
-
-        with open('data.json', 'w', encoding='utf-8') as f:
+        with open("data.json", "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=4)
 
     def check_auto(self):
-
-        with open('auto.json', 'r') as f:
+        with open("auto.json", "r") as f:
             auto = json.load(f)["auto"]
         return auto
+
 
 if __name__ == "__main__":
     plane = Plane()

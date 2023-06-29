@@ -27,7 +27,14 @@ import numpy as np
 from PySide6 import QtCore, QtWidgets
 from PySide6.QtCore import QObject, QEvent
 from PySide6.QtGui import QImage, QPixmap
-from PySide6.QtWidgets import QLabel, QMainWindow, QApplication, QPlainTextEdit, QFrame, QSizePolicy
+from PySide6.QtWidgets import (
+    QLabel,
+    QMainWindow,
+    QApplication,
+    QPlainTextEdit,
+    QFrame,
+    QSizePolicy,
+)
 import redis
 
 # local imports
@@ -60,7 +67,7 @@ def get_hex_at_point(image, x, y):
     gets the RGB value from the image pixels at the selected coordinates and converts it to hex
     """
     colorsB, colorsG, colorsR = image[y, x, 0:3]
-    return '#%02x%02x%02x' % (colorsR, colorsG, colorsB)
+    return "#%02x%02x%02x" % (colorsR, colorsG, colorsB)
 
 
 def hsv_to_rgb(h, s, v):
@@ -92,18 +99,21 @@ def get_centroid(hsv_img, hsv, logger):
         cv2.imshow("frame_threshed", frame_threshed)
         cv2.imshow("hsv_img", hsv_img)
 
-    cnts = cv2.findContours(frame_threshed.copy(), cv2.RETR_EXTERNAL,
-                            cv2.CHAIN_APPROX_SIMPLE)
+    cnts = cv2.findContours(
+        frame_threshed.copy(), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
+    )
     cnts = imutils.grab_contours(cnts)
 
-    max_float = float('-inf')
+    max_float = float("-inf")
     try:
         c = cnts[0]
     except IndexError:
-        logger.error("No contours found for centroid, so switch to manual mode by pressing 'c'")
+        logger.error(
+            "No contours found for centroid, so switch to manual mode by pressing 'c'"
+        )
         return
     for ct in cnts:
-        if (cv2.contourArea(ct) > max_float):
+        if cv2.contourArea(ct) > max_float:
             max_float = cv2.contourArea(ct)
             c = ct
     M = cv2.moments(c)
@@ -128,7 +138,9 @@ def annotate_centroid(img, xy, hsv, text):
     r, g, b = hsv_to_rgb(h, s, v)
     x, y = xy
     cv2.circle(img, (x, y), 5, (r, g, b), -1)
-    cv2.putText(img, text, (x - 32, y - 15), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 2)
+    cv2.putText(
+        img, text, (x - 32, y - 15), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 2
+    )
 
 
 def cv_image_to_pixmap(frame):
@@ -159,6 +171,7 @@ class QPlainTextEditLogger(logging.Handler):
 
 class GamerGui(QMainWindow):
     """Main application code"""
+
     # graph_signal = QtCore.Signal(object)
     data_signal = QtCore.Signal()
     images_signal = QtCore.Signal()
@@ -248,7 +261,9 @@ class GamerGui(QMainWindow):
 
         self.chosen_lat_long = None
 
-        self.ui.state_select_dropdown.addItems(["", "STOP", "PREFLIGHT", "IDLE", "COLLECT"])
+        self.ui.state_select_dropdown.addItems(
+            ["", "STOP", "PREFLIGHT", "IDLE", "COLLECT"]
+        )
 
         # set onclicks for timeline images and buttons
         self.ui.timeline.itemClicked.connect(self.timeline_clicked)
@@ -262,7 +277,9 @@ class GamerGui(QMainWindow):
         self.ui.load_prediction_button.clicked.connect(self.load_prediction_lat_long)
 
         # self.ui.send_target_drop_button.clicked.connect(self.plane_send_target_drop)
-        self.ui.send_target_drop_button.clicked.connect(self.force_drop) # we are not arming at comp, just force drop
+        self.ui.send_target_drop_button.clicked.connect(
+            self.force_drop
+        )  # we are not arming at comp, just force drop
 
         self.ui.manual_load_button.clicked.connect(self.manual_load_lat_long)
 
@@ -287,7 +304,9 @@ class GamerGui(QMainWindow):
 
         if not os.path.exists("logs"):
             os.mkdir("logs")
-        log_path = os.path.join("logs", datetime.datetime.now().strftime("%m-%d-%Y, %H_%M_%S") + ".log")
+        log_path = os.path.join(
+            "logs", datetime.datetime.now().strftime("%m-%d-%Y, %H_%M_%S") + ".log"
+        )
 
         # initialize logging to log to log file, stdout, and the log area of ui
         logging.basicConfig(
@@ -296,8 +315,8 @@ class GamerGui(QMainWindow):
             handlers=[
                 logging.FileHandler(log_path),
                 logging.StreamHandler(),
-                QPlainTextEditLogger(self.ui.logging_area)
-            ]
+                QPlainTextEditLogger(self.ui.logging_area),
+            ],
         )
         self.logger = logging.getLogger()
 
@@ -305,9 +324,14 @@ class GamerGui(QMainWindow):
         self.picked_tl_label = None
         self.image_queue = queue.Queue()
         try:
-            self.redis = redis_lib.GGuiRedis(host='127.0.0.1', port=6379, decode_responses=True, socket_keepalive=True)
+            self.redis = redis_lib.GGuiRedis(
+                host="127.0.0.1",
+                port=6379,
+                decode_responses=True,
+                socket_keepalive=True,
+            )
             self.listener = self.redis.pubsub()
-            self.listener.subscribe('image')
+            self.listener.subscribe("image")
         except redis.exceptions.ConnectionError:
             self.logger.error("Could not connect to redis. Is it running?")
             sys.exit(1)
@@ -318,7 +342,9 @@ class GamerGui(QMainWindow):
         img_read_thread.start()
 
         # take them out at a slower rate and put them in the timeline
-        timeline_filling_thread = Thread(target=self.read_images_from_buffer, daemon=True)
+        timeline_filling_thread = Thread(
+            target=self.read_images_from_buffer, daemon=True
+        )
         timeline_filling_thread.start()
         self.showFullScreen()  # fullscreen
         self.showMaximized()  # fullscreen
@@ -352,15 +378,31 @@ class GamerGui(QMainWindow):
         picked_timestamp = label.timestamp
 
         # 2. get the angle of the centroid to the center to give to BinLabel
-        image_center = label.frame_medium.shape[1] // 2, label.frame_medium.shape[0] // 2
-        image_width_height = label.frame_medium.shape[1], label.frame_medium.shape[0]  # inelegant but who cares
-        grid_converted_y = (image_width_height[1] - self.xy[1])
+        image_center = (
+            label.frame_medium.shape[1] // 2,
+            label.frame_medium.shape[0] // 2,
+        )
+        image_width_height = (
+            label.frame_medium.shape[1],
+            label.frame_medium.shape[0],
+        )  # inelegant but who cares
+        grid_converted_y = image_width_height[1] - self.xy[1]
         grid_converted_x = self.xy[0]
-        self.logger.info(f"Centroid: {self.xy}, image center: {image_center}, grid converted: {grid_converted_x}, {grid_converted_y}")
+        self.logger.info(
+            f"Centroid: {self.xy}, image center: {image_center}, grid converted: {grid_converted_x}, {grid_converted_y}"
+        )
         ydiff = grid_converted_y - image_center[1]
         xdiff = grid_converted_x - image_center[0]
         angle = degrees(atan2(ydiff, xdiff))
-        self.logger.info("ydiff: " + str(ydiff) + ", xdiff: " + str(xdiff) + ", angle: " + str(angle) + " degrees")
+        self.logger.info(
+            "ydiff: "
+            + str(ydiff)
+            + ", xdiff: "
+            + str(xdiff)
+            + ", angle: "
+            + str(angle)
+            + " degrees"
+        )
 
         # 3. get the hex code of the colour of the centroid to give to BinLabel
         hsv = get_hex_at_point(label.frame_medium, self.xy[0], self.xy[1])
@@ -368,27 +410,36 @@ class GamerGui(QMainWindow):
         # make the bin label, supply it with the timestamp, angle,  and add it to the current bin
         new_label = self.BinLabel()
         new_label.real_init(picked_timestamp, angle, hsv)
-        frame_small = cv2.resize(self.image, dsize=(154, 87))  # self.image has the centroid drawn on it, label.frame_medium does not
+        frame_small = cv2.resize(
+            self.image, dsize=(154, 87)
+        )  # self.image has the centroid drawn on it, label.frame_medium does not
         new_label.setPixmap(cv_image_to_pixmap(frame_small))
         self.bins[self.selected_bin - 1].addWidget(new_label)
         self.xy = None  # reset this so future images can't be saved with old centroids
 
     def send_current_bin(self):
         """Gets the angle and timestamp of the two images in the current bin, fetches the flight data from Redis
-        using the timestamp, and then runs the x algorithm and finally publishes to Redis"""
+        using the timestamp, and then runs the x algorithm and finally publishes to Redis
+        """
         num_widgets_in_selected_bin = self.bins[self.selected_bin - 1].count()
         if num_widgets_in_selected_bin != 2:
-            self.logger.info(f"Wrong number of images in bin {self.selected_bin} to run algorithm: "
-                             f"{num_widgets_in_selected_bin}")
+            self.logger.info(
+                f"Wrong number of images in bin {self.selected_bin} to run algorithm: "
+                f"{num_widgets_in_selected_bin}"
+            )
             return
         widget1: GamerGui.BinLabel = self.bins[self.selected_bin - 1].itemAt(0).widget()
         widget2: GamerGui.BinLabel = self.bins[self.selected_bin - 1].itemAt(1).widget()
         angle1, timestamp1 = widget1.angle, widget1.timestamp
         angle2, timestamp2 = widget2.angle, widget2.timestamp
-        self.logger.info(f"Angle, timestamp for images 1 and 2: {angle1}, {timestamp1}, {angle2}, {timestamp2}")
+        self.logger.info(
+            f"Angle, timestamp for images 1 and 2: {angle1}, {timestamp1}, {angle2}, {timestamp2}"
+        )
         lat1, long1, bearing1 = self.redis.get_gps_data_from_timestamp(timestamp1)
         lat2, long2, bearing2 = self.redis.get_gps_data_from_timestamp(timestamp2)
-        self.logger.info(f"Lat, long, bearing for images 1 and 2: {lat1}, {long1}, {bearing1}, {lat2}, {long2}, {bearing2}")
+        self.logger.info(
+            f"Lat, long, bearing for images 1 and 2: {lat1}, {long1}, {bearing1}, {lat2}, {long2}, {bearing2}"
+        )
         # convert the angle from usual four quadrant to 0 at the top,
         #  90 at the right, -90 at the left, -180 or 180 at the bottom so it can just be added to the bearing
         useful_angle1 = -angle1 + 90
@@ -398,7 +449,9 @@ class GamerGui(QMainWindow):
         bearing_2_total = (bearing2 + useful_angle2) % 360
 
         # run the triangulation using the data
-        intersect = triangulation.intersection_point((lat1, long1), bearing_1_total, (lat2, long2), bearing_2_total)
+        intersect = triangulation.intersection_point(
+            (lat1, long1), bearing_1_total, (lat2, long2), bearing_2_total
+        )
         self.logger.info(f"Intersect: {intersect}")
         lat = intersect.lat
         long = intersect.lon
@@ -407,13 +460,13 @@ class GamerGui(QMainWindow):
         target_name = f"g{self.predictions_sent_count}"
         lat, long = canonicalization.lat_long_to_degrees_e7(lat, long)
         prediction_dict = {
-            'lat': lat,
-            'long': long,
-            'human': True,
-            'colour': widget1.colour,
-            'name': target_name,
+            "lat": lat,
+            "long": long,
+            "human": True,
+            "colour": widget1.colour,
+            "name": target_name,
         }
-        self.redis.publish('target_prediction', json.dumps(prediction_dict))
+        self.redis.publish("target_prediction", json.dumps(prediction_dict))
         self.redis.hset("target_prediction", target_name, json.dumps(prediction_dict))
         self.predictions_sent_count += 1
 
@@ -421,7 +474,6 @@ class GamerGui(QMainWindow):
         """Sends signal to plane to force servo open"""
         self.logger.info("Asking plane to force drop")
         self.plane_pub.force_drop()
-
 
     def use_current_frame_as_prediction(self):
         tl_label = self.picked_tl_label
@@ -432,15 +484,15 @@ class GamerGui(QMainWindow):
         lat, long_, bearing = self.redis.get_gps_data_from_timestamp(timestamp)
         target_name = f"k{self.center_predictions_sent_count}"
         prediction_dict = {
-            'lat': lat,
-            'long': long_,
-            'human': True,
-            'colour': "#000000",
-            'name': target_name,
+            "lat": lat,
+            "long": long_,
+            "human": True,
+            "colour": "#000000",
+            "name": target_name,
         }
         self.logger.info("Sent prediction under name " + target_name)
-        self.redis.publish('target_prediction', json.dumps(prediction_dict))
-        self.redis.hset('target_prediction', target_name, json.dumps(prediction_dict))
+        self.redis.publish("target_prediction", json.dumps(prediction_dict))
+        self.redis.hset("target_prediction", target_name, json.dumps(prediction_dict))
         self.center_predictions_sent_count += 1
 
     def plane_capture_image(self):
@@ -449,7 +501,7 @@ class GamerGui(QMainWindow):
 
     def plane_set_state(self):
         state_requested = self.ui.state_select_dropdown.currentText()
-        if state_requested is None or state_requested == '':
+        if state_requested is None or state_requested == "":
             self.logger.info("Invalid state requested!")
             return
         self.logger.info(f"Asking plane to switch to {state_requested} state.")
@@ -457,7 +509,9 @@ class GamerGui(QMainWindow):
 
     def load_static_lat_long(self):
         self.logger.info("Loading static lat long")
-        lat, long = canonicalization.lat_long_to_degrees_e7(self.static_lat, self.static_long)
+        lat, long = canonicalization.lat_long_to_degrees_e7(
+            self.static_lat, self.static_long
+        )
         self.chosen_lat_long = (lat, long)
         self.ui.current_prediction_label.setText(f"Lat, long: {self.chosen_lat_long})")
         self.logger.info(f"Static lat long set to {self.chosen_lat_long}")
@@ -465,13 +519,19 @@ class GamerGui(QMainWindow):
     def load_prediction_lat_long(self):
         prediction_key = self.ui.prediction_entry_text.text()
         # v for vision, g for ggui, k for k just choose this frame, h for hardcoded grid
-        if prediction_key is None or prediction_key == '' or prediction_key[0] not in ['v', 'g', 'k', 'h']:
+        if (
+            prediction_key is None
+            or prediction_key == ""
+            or prediction_key[0] not in ["v", "g", "k", "h"]
+        ):
             self.logger.info("Invalid prediction key!")
             return
         lat, long = self.redis.get_prediction_lat_long_from_redis(prediction_key)
         lat_deg, long_deg = canonicalization.lat_long_to_degrees_not_e7(lat, long)
         if not canonicalization.gps_make_sense(lat_deg, long_deg):
-            self.logger.warning(f"prediciton lat long don't make sense: {lat_deg}, {long_deg}")
+            self.logger.warning(
+                f"prediciton lat long don't make sense: {lat_deg}, {long_deg}"
+            )
             # return
         lat, long = canonicalization.lat_long_to_degrees_e7(lat, long)
         self.chosen_lat_long = (lat, long)
@@ -488,7 +548,14 @@ class GamerGui(QMainWindow):
     def manual_load_lat_long(self):
         lat = self.ui.lat_line_edit.text()
         long = self.ui.long_line_edit.text()
-        if lat is None or long is None or lat == '' or long == '' or lat == '0' or long == '0':
+        if (
+            lat is None
+            or long is None
+            or lat == ""
+            or long == ""
+            or lat == "0"
+            or long == "0"
+        ):
             self.logger.info("Invalid lat long!")
             return
         try:
@@ -513,7 +580,9 @@ class GamerGui(QMainWindow):
             return
         end_index = chosen_h_layout.count() - 1
         widget = chosen_h_layout.itemAt(end_index)
-        widget.widget().setParent(None)  # if this line isn't here, the image lingers because main window adopts it
+        widget.widget().setParent(
+            None
+        )  # if this line isn't here, the image lingers because main window adopts it
         chosen_h_layout.removeItem(widget)
         # to kill a widget for real you have to set its parent to None too
 
@@ -538,19 +607,23 @@ class GamerGui(QMainWindow):
                         image_dict = json.loads(message.get("data"))
                         image = np.asarray(image_dict.get("image"), dtype="uint8")
                         frame = cv2.imdecode(image, -1)
-                        timestamp = image_dict.get('time')
+                        timestamp = image_dict.get("time")
                         self.image_queue.put((timestamp, frame))
                         # print("Received image from Redis")
                 except Exception as e:
                     # redis crashed, reopen it
                     self.logger.info(f"Redis crashed, reopening it.")
                     import time
+
                     time.sleep(2)
-                    self.redis = redis_lib.GGuiRedis(host='127.0.0.1', port=6379, decode_responses=True, socket_keepalive=True)
+                    self.redis = redis_lib.GGuiRedis(
+                        host="127.0.0.1",
+                        port=6379,
+                        decode_responses=True,
+                        socket_keepalive=True,
+                    )
                     self.listener = self.redis.pubsub()
-                    self.listener.subscribe('image')
-
-
+                    self.listener.subscribe("image")
 
     def read_images_from_buffer(self):
         while True:
@@ -574,7 +647,9 @@ class GamerGui(QMainWindow):
 
         # convert opencv image to rgb, and resize. Medium frame is for display, smaller
         # frame is for the timeline and bins
-        frame_medium = cv2.resize(self.frame, dsize=(800, 450))  # 960, 540 if you can, but can be too wide
+        frame_medium = cv2.resize(
+            self.frame, dsize=(800, 450)
+        )  # 960, 540 if you can, but can be too wide
         frame_medium = cv2.cvtColor(frame_medium, cv2.COLOR_BGR2RGB)
         frame_small = cv2.resize(frame_medium, dsize=(192, 108))  # 128,72
 
@@ -615,7 +690,9 @@ class GamerGuiKeyPressFilter(QObject):
         if event.type() == QEvent.ShortcutOverride:
             text = event.text()
             if event.modifiers():
-                text = event.keyCombination().key().name  # .decode(encoding="utf-8") may be required later
+                text = (
+                    event.keyCombination().key().name
+                )  # .decode(encoding="utf-8") may be required later
                 print(f"Modifier? {text}")
             if text in ["1", "2", "3", "4", "5"]:
                 previous = widget.selected_bin
@@ -636,12 +713,16 @@ class GamerGuiKeyPressFilter(QObject):
                 # update UI to tell user if centroid snapping is on or off
                 if widget.centroid_snapping:
                     widget.ui.controls.setText(
-                        "1-5: Bin select   |   S: Save   |   X: delete    |    C: Centroid snap: Off")
+                        "1-5: Bin select   |   S: Save   |   X: delete    |    C: Centroid snap: Off"
+                    )
                 else:
                     widget.ui.controls.setText(
-                        "1-5: Bin select   |   S: Save   |   X: delete    |    C: Centroid snap: On")
+                        "1-5: Bin select   |   S: Save   |   X: delete    |    C: Centroid snap: On"
+                    )
                 widget.centroid_snapping = not widget.centroid_snapping
-                widget.logger.info(f"Centroid snapping is now {'ON' if widget.centroid_snapping else 'OFF'}")
+                widget.logger.info(
+                    f"Centroid snapping is now {'ON' if widget.centroid_snapping else 'OFF'}"
+                )
         return False
 
 

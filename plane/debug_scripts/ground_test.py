@@ -15,8 +15,8 @@ from json import JSONEncoder
 import json
 import ast
 
-class GroundSub:
 
+class GroundSub:
     def __init__(self) -> None:
         pass
 
@@ -46,7 +46,7 @@ class GroundSub:
                 print("Receiving data took: ", time.time() - start)
                 #################### MQTT integration stuff #######################
                 # JSON obj to be sent to atlas
-                atlas_dict ={
+                atlas_dict = {
                     "longitude": data.get("longitude"),
                     "latitude": data.get("latitude"),
                     "altitude": data.get("altitude"),
@@ -77,6 +77,7 @@ class GroundSub:
     def encode_image(self, image):
         """Read incoming data as a numpy array"""
         return np.asarray(ast.literal_eval(image), dtype="uint8")
+
 
 if __name__ == "__main__":
     server = GroundSub()

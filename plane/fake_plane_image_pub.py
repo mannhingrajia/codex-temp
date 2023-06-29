@@ -18,9 +18,5 @@ while True:
         ret, frame = cap.read()
     frame = cv2.resize(frame, dsize=(960, 540))
     ret, jpg_buffer = cv2.imencode(".jpg", frame, [int(cv2.IMWRITE_JPEG_QUALITY), 80])
-    data = {
-        "image": jpg_buffer.tolist(),
-        "timestamp": timestamp,
-        "type": "img"
-    }
+    data = {"image": jpg_buffer.tolist(), "timestamp": timestamp, "type": "img"}
     data_pub.send_json(data)

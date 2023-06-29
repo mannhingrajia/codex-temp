@@ -1,7 +1,7 @@
 #! /usr/bin/env python3
 
-# This python script is used when you want to run things from your OWN computer instead of the 
-# raspberry pi, 
+# This python script is used when you want to run things from your OWN computer instead of the
+# raspberry pi,
 
 from itertools import count
 import cv2
@@ -33,7 +33,7 @@ class Plane(Thread):
         Thread.__init__(self)
 
         # all initial data here would actually be collected by a sensor
-        # we are creating a fake plane here 
+        # we are creating a fake plane here
 
         self.ip = "*"
         self.groundip = "localhost"
@@ -47,16 +47,14 @@ class Plane(Thread):
         # 1/30 = seconds between each frame, multiply by given velocity to get distance in m, convert to GPS increment
 
         print(f"Moving {1/30*vel} meters per frame")
-        inc = 0.00000024515 # [degree/m]
+        inc = 0.00000024515  # [degree/m]
 
-        self.inc = 1/30 * vel * inc
-        
+        self.inc = 1 / 30 * vel * inc
 
     def stop(self):
         self.running = False
 
     def run(self):
-
         global quit_flag
 
         context = zmq.Context()
@@ -84,12 +82,11 @@ class Plane(Thread):
         time.sleep(1.0)
 
         print("[Plane] - Plane ready")
-    
+
         count = 0
 
         # Working loop
         while cap.isOpened():
-
             # 1. Get new image from camera
             # 2. Get new data from sensors
             # 3. Send images and data to ground
@@ -97,18 +94,18 @@ class Plane(Thread):
 
             if cv2.waitKey(1) & 0xFF == ord("q") or quit_flag:
                 break
-            
+
             data = {
-                    "id": count,
-                    "altitude": 14.2729 + random.randrange(-5, 5),
-                    "velocity": self.vel + random.randrange(-1, 1),
-                    "latitude": self.lat_0 + self.inc*count,
-                    "longitude": self.lon_0,
-                    "pitch": random.randrange(-5, 5),
-                    "roll": random.randrange(-5, 5),
-                    "yaw": random.randrange(-5, 5),
-                    "time": time.time(),
-                }
+                "id": count,
+                "altitude": 14.2729 + random.randrange(-5, 5),
+                "velocity": self.vel + random.randrange(-1, 1),
+                "latitude": self.lat_0 + self.inc * count,
+                "longitude": self.lon_0,
+                "pitch": random.randrange(-5, 5),
+                "roll": random.randrange(-5, 5),
+                "yaw": random.randrange(-5, 5),
+                "time": time.time(),
+            }
 
             # Gather new image
             ret, frame = cap.read()
@@ -136,7 +133,7 @@ class Plane(Thread):
             count += 1
             # print(1/frequency)
             # time.sleep(1 / frequency)
-            
+
             cv2.imshow("frame", frame)
 
             try:
@@ -168,7 +165,7 @@ if __name__ == "__main__":
 
     lat = 32.7554883
     lon = -97.3307658
-    vel = 12.192 # [m/s] equivalent to 40 [ft/s]
+    vel = 12.192  # [m/s] equivalent to 40 [ft/s]
 
     plane = Plane(lat, lon, vel)
     plane.start()

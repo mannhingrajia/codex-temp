@@ -6,15 +6,9 @@ from zmq.error import Again
 from datetime import datetime
 from json import JSONEncoder
 
-class PlanePub:
-    def __init__(self,
-                 server_ip,
-                 data_pub_port,
-                 use_localhost,
-                 log_file,
-                 zmq_queue
-                ):
 
+class PlanePub:
+    def __init__(self, server_ip, data_pub_port, use_localhost, log_file, zmq_queue):
         self.log_file = log_file
 
         # ----- DATA TRANSMISSION SOCKET ---------- #
@@ -35,11 +29,11 @@ class PlanePub:
         zmq_publisher.start()
 
     def send(self, zmq_queue):
-        '''
-            Reads from the queues to try and find matching data-image pairs,
-            and sends them, async or something i hope
-            NOTE: we may want to switch to a system where we always send data if available, and add image when available
-        '''
+        """
+        Reads from the queues to try and find matching data-image pairs,
+        and sends them, async or something i hope
+        NOTE: we may want to switch to a system where we always send data if available, and add image when available
+        """
         while True:
             try:
                 item = zmq_queue.get(block=False)
@@ -52,29 +46,28 @@ class PlanePub:
             self.log(f"Publishing data of type {item['type']}")
             self.data_pub.send_json(item)
 
-    def log(self, message, error = False):
-        ''' Fancier print '''
-        message = f"{datetime.now()} [Plane Comms - {('Publisher]').ljust(11)} {message}"
+    def log(self, message, error=False):
+        """Fancier print"""
+        message = (
+            f"{datetime.now()} [Plane Comms - {('Publisher]').ljust(11)} {message}"
+        )
         # print(message) # print to terminal, can remove if needed
         # write message to log
         with open(self.log_file, "a") as log:
             log.write(message + "\n")
 
-class PlaneSub:
-    def __init__(self,
-                 server_ip,
-                 plane_sub_port,
-                 use_localhost,
-                 log_file
-                 ):
 
+class PlaneSub:
+    def __init__(self, server_ip, plane_sub_port, use_localhost, log_file):
         self.log_file = log_file
         server_ip = "127.0.0.1" if use_localhost else server_ip
         context = zmq.Context()
         self.plane_sub = context.socket(zmq.SUB)
         address = f"tcp://{server_ip}:{plane_sub_port}"
         self.plane_sub.connect(address)  # SAME AS ground_pub!!!
-        self.plane_sub.setsockopt(zmq.SUBSCRIBE, b"")  # accept any bytes in this subscriber
+        self.plane_sub.setsockopt(
+            zmq.SUBSCRIBE, b""
+        )  # accept any bytes in this subscriber
         print(f"plane sub using address {address}")
         time.sleep(1)
 
@@ -84,16 +77,18 @@ class PlaneSub:
             return message
         except Again:
             pass
-            #print("Received no return message from PlaneSub")
+            # print("Received no return message from PlaneSub")
 
-
-    def log(self, message, error = False):
-        ''' Fancier print '''
-        message = f"{datetime.now()} [Plane Comms - {('Subscriber]').ljust(11)} {message}"
+    def log(self, message, error=False):
+        """Fancier print"""
+        message = (
+            f"{datetime.now()} [Plane Comms - {('Subscriber]').ljust(11)} {message}"
+        )
         # write message to log
         with open(self.log_file, "a") as log:
             log.write(message + "\n")
         print(message)
+
 
 class NumpyArrayEncoder(JSONEncoder):
     def default(self, obj):

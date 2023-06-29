@@ -33,10 +33,8 @@ def analyze_frame(image):
     min_dist = float("inf")
     return_image = None
     for c in contours:
-
         # hack to check for circles
         if len(c) > 30 and cv2.contourArea(c) < 50000:
-
             # compute the center of the contour
             M = cv2.moments(c)
             if M["m00"] != 0:

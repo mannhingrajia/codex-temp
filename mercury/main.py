@@ -6,15 +6,18 @@ import json
 import redis
 import traceback
 from dotenv import load_dotenv
+
 load_dotenv()
 import os
-use_server = os.environ['use_server'].lower() == "true"
+
+use_server = os.environ["use_server"].lower() == "true"
 import random
 import time
 import signal
 
 # this is so we can Ctrl+C while ZMQ is waiting for a message
 signal.signal(signal.SIGINT, signal.SIG_DFL)
+
 
 def make_ground_sub(server_ip, ground_sub_port):
     sub_address = f"tcp://{server_ip}:{ground_sub_port}"
@@ -31,7 +34,6 @@ def make_ground_sub(server_ip, ground_sub_port):
 
 
 class GroundSub:
-
     def __init__(self) -> None:
         print("Initializing ground subscriber")
         self.redis = redis.Redis(host="127.0.0.1", port=6379, decode_responses=True)
@@ -56,7 +58,12 @@ class GroundSub:
                 # if img, use redis to pubsub it to ggui and vision
                 # also keep a key:value store of an imageid:timestamp for that image for later
                 img_count += 1
-                self.redis.publish("image", json.dumps({"image": data.get("image"), "time": data.get('timestamp')}))
+                self.redis.publish(
+                    "image",
+                    json.dumps(
+                        {"image": data.get("image"), "time": data.get("timestamp")}
+                    ),
+                )
 
             elif data_type == "state":
                 print("Received plane state")

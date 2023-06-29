@@ -1,7 +1,7 @@
 # Author: Andrew Chen and Kevin Lin
 # https://paypal.me/andrewyc?country.x=CA&locale.x=en_US
 
-'''
+"""
 This script is a fake groundstation that runs on any computer. The competition implementation will be integrated into DASH.
 
 The BSON read from this script will be parsed and packed into a dict. A drop command will be sent to the server to drop the PADA.
@@ -12,7 +12,7 @@ the server IP, as it is the only on exposed to the world.
   [Plane] -> Flight data  -> [   Data Handler  ] -> Flight data  -> [DASH/Ground]
           <- Drop command <- [ Command Handler ] <- Drop command <-
 
-'''
+"""
 
 import zmq
 import bson
@@ -23,8 +23,8 @@ import sys
 from threading import Thread
 from utilities.helpers import CONSTANTS, millis
 
-class Ground(Thread):
 
+class Ground(Thread):
     def __init__(self):
         Thread.__init__(self)
 
@@ -32,7 +32,6 @@ class Ground(Thread):
         self.running = False
 
     def run(self):
-
         global quit_flag
         context = zmq.Context()
 
@@ -59,7 +58,6 @@ class Ground(Thread):
 
         # Working loop
         while True:
-
             # 1. Read from subscriber socket and unpack the BSON object
             # 2. Check if drop is requested
             # 3. Form a command to send to the server
@@ -67,12 +65,11 @@ class Ground(Thread):
 
             # Keep things running at 1ms increments, for consistency.
             if millis() - last_time > 100:
-
                 command = {"command": True}
                 bson_command = bson.dumps(command)
                 ground_pub.send(bson_command)
 
-            # Actual code
+                # Actual code
                 try:
                     data = ground_sub.recv(flags=zmq.NOBLOCK)
                     if data is not None:
@@ -81,8 +78,10 @@ class Ground(Thread):
 
                         delay = millis() - data["time"]
 
-                        sys.stdout.write('\r')
-                        sys.stdout.write(f"[Ground] - Recieved data point {data['id']} - Delay: {delay}ms")
+                        sys.stdout.write("\r")
+                        sys.stdout.write(
+                            f"[Ground] - Recieved data point {data['id']} - Delay: {delay}ms"
+                        )
                         sys.stdout.flush()
 
                         continue
@@ -96,6 +95,5 @@ class Ground(Thread):
 
 
 if __name__ == "__main__":
-
     ground = Ground()
     ground.start()

@@ -22,7 +22,9 @@ def test_north_pole():
     assert int1.lat == 90.0
     assert int2.lat == 90.0
     assert int3.lat == 90.0
-    print(f"longitude: {int1.lon, int2.lon, int3.lon}")  # long of north pole is 0 for this library
+    print(
+        f"longitude: {int1.lon, int2.lon, int3.lon}"
+    )  # long of north pole is 0 for this library
 
 
 def test_small_field():
@@ -47,10 +49,10 @@ def test_small_field():
 def test_country():
     B = (43.86622, -99.9699)
 
-    A1 = (41.5085800,-115.5716600)
+    A1 = (41.5085800, -115.5716600)
     A1_bearing = 78.38
 
-    A2 =(39.57182,-94.92699)
+    A2 = (39.57182, -94.92699)
     A2_bearing = 318.78
 
     inter = intersection_point(A1, A1_bearing, A2, A2_bearing)
@@ -60,9 +62,7 @@ def test_country():
     # we are only flying over a small field.
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     # test_north_pole()
     # test_small_field()
     test_country()
-
-

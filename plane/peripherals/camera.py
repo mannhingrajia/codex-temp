@@ -4,11 +4,12 @@ from datetime import date, datetime
 import os
 from ..utilities.helpers import millis, fake_data_gen, print_to_ascii
 
-class Camera():
+
+class Camera:
     def init_camera(self, sensors_config, fake=False):
-        '''
+        """
         Sets up opencv video output by checking the config
-        '''
+        """
         self.fake = fake
         self.test_images = []
 
@@ -23,7 +24,7 @@ class Camera():
         # peripheral setup
         self.cap = cv2.VideoCapture(video_source)
 
-        t= threading.Thread(target=self.read_image)
+        t = threading.Thread(target=self.read_image)
         t.start()
 
         datetime.sleep(1.0)
@@ -31,9 +32,9 @@ class Camera():
     def read_image(self, sensors_config, devel_config):
         if self.fake:
             return self.read_fake()
-        '''
+        """
         Reads the video source and tries to save it to file
-        '''
+        """
         ret, frame = self.cap.read()
 
         if not ret and not sensors_config["use_camera"]:
@@ -46,7 +47,9 @@ class Camera():
                 self.log("Error saving image to disk")
 
         else:
-            self.log("Error reading physical camera: Check the config or wiring", error = True)
+            self.log(
+                "Error reading physical camera: Check the config or wiring", error=True
+            )
 
         if devel_config["show_images"]:
             display = cv2.resize(frame, dsize=tuple(sensors_config["display_size"]))

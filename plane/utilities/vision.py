@@ -40,10 +40,8 @@ def analyze_frame(image):
     min_dist = float("inf")
     min_center = None
     for c in contours:
-
         # hack to check for circles
         if len(c) > 30 and 50000 > cv2.contourArea(c) > 200:
-
             # compute the center of the contour
             M = cv2.moments(c)
             if M["m00"] != 0:
@@ -52,17 +50,20 @@ def analyze_frame(image):
                 cY = int(M["m01"] / M["m00"])
                 vdist = cX + 1 - w / 2
                 hdist = cY + 1 - h / 2
-                distance = np.sqrt(vdist ** 2 + hdist ** 2)  # minor optimization:
+                distance = np.sqrt(vdist**2 + hdist**2)  # minor optimization:
                 # don't square root, sqrt(x) and x are both increasing so who cares
 
                 if distance < min_dist:
                     min_dist = distance
                     min_center = (cX, cY)
-    if min_dist == float('inf'):
+    if min_dist == float("inf"):
         return None
     imagec = image.copy()
     cv2.circle(imagec, min_center, 30, (255, 255, 255), 5)
-    return round(min_dist, 2), imagec  # return image is unused in main algorithm but useful for checking algo
+    return (
+        round(min_dist, 2),
+        imagec,
+    )  # return image is unused in main algorithm but useful for checking algo
 
 
 def analyze_frame_hough(image, canny1, canny2, minRad, maxRad):
@@ -74,9 +75,16 @@ def analyze_frame_hough(image, canny1, canny2, minRad, maxRad):
     dp = 1.5  # https://stackoverflow.com/questions/33544411/in-the-circle-hough-transform-what-is-the-inverse-ratio-of-accumulator-resoluti/33545904#33545904
     min_dist = 200  # 20ft/172ft * 1920 ~= 220. 172 ft calc'd from assumed FOV of 120 and height of 50 ft
     # 100, 30 are default canny1 and 2
-    circles = cv2.HoughCircles(gray, cv2.HOUGH_GRADIENT, dp, min_dist,
-                               param1=canny1, param2=canny2,
-                               minRadius=minRad, maxRadius=maxRad)
+    circles = cv2.HoughCircles(
+        gray,
+        cv2.HOUGH_GRADIENT,
+        dp,
+        min_dist,
+        param1=canny1,
+        param2=canny2,
+        minRadius=minRad,
+        maxRadius=maxRad,
+    )
 
     if circles is None:
         return None
@@ -88,12 +96,12 @@ def analyze_frame_hough(image, canny1, canny2, minRad, maxRad):
         return None
     for i in circles[0, :]:
         cX, cY = i[0], i[1]
-        min_dist = float('inf')
+        min_dist = float("inf")
         # circle outline
         radius = i[2]
         vdist = cX + 1 - w / 2
         hdist = cY + 1 - h / 2
-        distance = vdist ** 2 + hdist ** 2  # minor optimization:
+        distance = vdist**2 + hdist**2  # minor optimization:
         # don't square root, sqrt(x) and x are both increasing so who cares
 
         if distance < min_dist:
@@ -120,12 +128,22 @@ def benchmark(list_of_functions, video_path, labels):
             framec = frame.copy()
             font = cv2.FONT_HERSHEY_SIMPLEX
             if vision_res is None:
-                cv2.putText(framec, label + f": {duration}s", (10, 1000), font, 3, (0, 0, 0), 10)
+                cv2.putText(
+                    framec, label + f": {duration}s", (10, 1000), font, 3, (0, 0, 0), 10
+                )
                 output.append(framec)
             else:
                 any_found = True
                 circled = vision_res[1]
-                cv2.putText(circled, label + f": {duration}s", (10, 1000), font, 3, (0, 0, 0), 10)
+                cv2.putText(
+                    circled,
+                    label + f": {duration}s",
+                    (10, 1000),
+                    font,
+                    3,
+                    (0, 0, 0),
+                    10,
+                )
                 output.append(circled)
         if any_found:
             all_ims = cv2.hconcat(output)
@@ -192,7 +210,7 @@ def run_benchmark():
 
 
 if __name__ == "__main__":  # if python vision.py rather than by import, run benchmark
-    run_benchmark() # used to find good starting parameters for hough, make sure circles are correct
+    run_benchmark()  # used to find good starting parameters for hough, make sure circles are correct
     # compare best hough with green mask, narrowing in on best params
     test_fn = lambda x: analyze_frame_hough(x, 100, 20, 10, 60)
     compare_score(analyze_frame, test_fn, "test_0.mp4")

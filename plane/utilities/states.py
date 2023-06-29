@@ -1,24 +1,26 @@
 from enum import Enum
 
+
 class States(Enum):
-    STOP        = -2
-    PREFLIGHT   = -1
-    IDLE        = 0
-    COLLECT     = 1  # This state can only be entered by a command from the ground
-    GPS_AVAIL   = 2  # The gps can be loaded via the algorithm, or a manual input
+    STOP = -2
+    PREFLIGHT = -1
+    IDLE = 0
+    COLLECT = 1  # This state can only be entered by a command from the ground
+    GPS_AVAIL = 2  # The gps can be loaded via the algorithm, or a manual input
     ARMING_PADA = 3  # Arming starts every time the gps is updated
-    READY       = 4
-    DROPPED     = 5
+    READY = 4
+    DROPPED = 5
+
 
 class StateMachine:
     def __init__(self, initial_state):
         self.state = initial_state
         self.last_state = initial_state
         self.states_lookup = {
-            "STOP"          : States.STOP,
-            "PREFLIGHT"     : States.PREFLIGHT,
-            "IDLE"          : States.IDLE,
-            "COLLECT"       : States.COLLECT
+            "STOP": States.STOP,
+            "PREFLIGHT": States.PREFLIGHT,
+            "IDLE": States.IDLE,
+            "COLLECT": States.COLLECT,
         }
 
     # I don't like this
@@ -71,7 +73,6 @@ class StateMachine:
     #     else:
     #         if (command.get("type") == "picture"):
 
-
     #         if command.get("start", False) and self.last_state == States.IDLE:
     #             self.state = States.COLLECT
     #         if (command.get("longitude", False) and command.get("latitude", False)  \
@@ -89,4 +90,3 @@ class StateMachine:
 
     def __repr__(self):
         return self.name
-

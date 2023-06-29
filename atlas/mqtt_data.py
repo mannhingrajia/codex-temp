@@ -3,12 +3,14 @@ import paho.mqtt.client as mqtt
 import json
 import time
 
+
 def on_connect(client, userdata, flags, rc):
-    print("Connected with result code "+str(rc))
-    client.subscribe("atlas/data") # change this later to the topic
+    print("Connected with result code " + str(rc))
+    client.subscribe("atlas/data")  # change this later to the topic
+
 
 def on_message(userdata, client, msg):
-    print(msg.topic+" "+str(msg.payload))
+    print(msg.topic + " " + str(msg.payload))
     data = json.loads(msg.payload)
     print(data)
 

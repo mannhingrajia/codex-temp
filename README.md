@@ -35,6 +35,7 @@ To create a virtual environment, follow these steps:
 3. `source .venv/bin/activate` (Linux) or `.\.venv\Scripts\activate` (Windows) to activate the virtual environment
 4. If you haven't already, git clone Codex into your local system and navigate to the root of the repo
 5. `poetry install` to install all dependencies
+6. `pre-commit install` to set up pre-commit code formatting (see [this](https://medium.com/gousto-engineering-techbrunch/automate-python-code-formatting-with-black-and-pre-commit-ebc69dcc5e03))
 
 To work within the same virtual environment (venv) for future sessions, run the activate command again.
 

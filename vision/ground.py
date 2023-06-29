@@ -16,8 +16,8 @@ import numpy as np
 
 use_rasp_pi_ip = False
 
-class Server(Thread):
 
+class Server(Thread):
     def __init__(self):
         Thread.__init__(self)
         self.running = True
@@ -27,11 +27,11 @@ class Server(Thread):
 
             # when connecting to pi
             self.planeip = "192.168.4.1"
-            
+
         else:
             self.ip = socket.gethostbyname(socket.gethostname())
             self.planeip = self.ip
-            
+
         self.data_sub_port = 5555  # commonly unused port
         self.im_sub_port = 5550
 
@@ -39,7 +39,6 @@ class Server(Thread):
         self.running = False
 
     def start(self):
-
         # example data
         ground_data = {"latitude": 0, "longitude": 0, "time": 0, "command": False}
 
@@ -58,14 +57,12 @@ class Server(Thread):
         ground_sub.connect(f"tcp://{self.planeip}:5555")
         ground_sub.setsockopt(zmq.SUBSCRIBE, b"")
 
-
         print("[Server] - Server ready and waiting for client to connect")
         while True:
-
             # Receive data
             _, image = receiver.receive()
             frame = cv2.imdecode(np.frombuffer(image, dtype="uint8"), -1)
-            cv2.imshow('received image', frame)
+            cv2.imshow("received image", frame)
             h, w, _ = frame.shape
 
             message = ground_sub.recv()
@@ -88,6 +85,7 @@ class Server(Thread):
 
 class VideoStreamSubscriber:
     """Helper class that makes ZMQ Images bypass queue and always reveal the latest image."""
+
     def __init__(self, hostname, port):
         self.hostname = hostname
         self.port = port

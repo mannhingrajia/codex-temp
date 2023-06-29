@@ -1,8 +1,8 @@
-'''
+"""
 UBC Aerodesign Icarus
 
 Icarus is an application for viewing the current altitude and pada drop altitude.
-'''
+"""
 
 import time
 import streamlit as st
@@ -16,16 +16,16 @@ from PIL import Image
 
 from atlas_classes import AtlasDataPacket
 
-default_text_size = 15 # rem
+default_text_size = 15  # rem
+
 
 class Icarus:
-
     # class variables for the data packet and state
     data_packet = AtlasDataPacket(0, 0, 0)
     state = "IDLE"
     pada_drop_flag = False
 
-    redis = redis.Redis(host='127.0.0.1', port=6379, db=0, decode_responses=True)
+    redis = redis.Redis(host="127.0.0.1", port=6379, db=0, decode_responses=True)
 
     # setup the session state variables especially for the slider
     def setup_session(self):
@@ -41,11 +41,15 @@ class Icarus:
 
     def base_altitude_callback(self):
         st.session_state["base_altitude"] += self.data_packet.altitude
-        self.update_text_size(st.session_state["slider_session"])  # necessary for some reason
+        self.update_text_size(
+            st.session_state["slider_session"]
+        )  # necessary for some reason
 
     # setup the redis connection for the atlas topic thread
     def setup_atlas_redis(self):
-        redis_client = redis.Redis(host='127.0.0.1', port=6379, db=0, decode_responses=True)
+        redis_client = redis.Redis(
+            host="127.0.0.1", port=6379, db=0, decode_responses=True
+        )
 
         pubsub = redis_client.pubsub()
         pubsub.subscribe("atlas")
@@ -57,8 +61,9 @@ class Icarus:
                 first_message_received = True
                 continue
             json_data = json.loads(message["data"])
-            self.data_packet = AtlasDataPacket(json_data["latitude"], json_data["longitude"], json_data["altitude"])
-
+            self.data_packet = AtlasDataPacket(
+                json_data["latitude"], json_data["longitude"], json_data["altitude"]
+            )
 
     # callback for the slider
     def update_text_size(self, new_size):
@@ -112,7 +117,9 @@ class Icarus:
         self.redis.set("state", "idle")
 
         # start the threads for the redis connections
-        atlas_listener_thread = threading.Thread(target=self.setup_atlas_redis, daemon=True)
+        atlas_listener_thread = threading.Thread(
+            target=self.setup_atlas_redis, daemon=True
+        )
         atlas_listener_thread.daemon = True
         atlas_listener_thread.start()
 
@@ -134,8 +141,16 @@ class Icarus:
 
         # slider widget with callback to update the text size
         with text_slider_container:
-            val = st.slider("Text size slider", key="slider_session", min_value=0, max_value=20,
-                            value=st.session_state["slider_session"], step=1, on_change=self.update_text_size, args=(st.session_state["slider_session"],))
+            val = st.slider(
+                "Text size slider",
+                key="slider_session",
+                min_value=0,
+                max_value=20,
+                value=st.session_state["slider_session"],
+                step=1,
+                on_change=self.update_text_size,
+                args=(st.session_state["slider_session"],),
+            )
 
         st.button("Zero Altitude", on_click=self.base_altitude_callback)
         # main loop
@@ -149,7 +164,9 @@ class Icarus:
 
             # update datapacket from state topic
             with pada_drop_altitude_widget_container:
-                if ("dropped" in self.redis.get("state").lower()) and not self.pada_drop_flag:
+                if (
+                    "dropped" in self.redis.get("state").lower()
+                ) and not self.pada_drop_flag:
                     altitude_str = f"{self.data_packet.altitude:.2f}"
                     st.metric("Pada Drop Altitude (ft)", value=altitude_str)
                     self.pada_drop_flag = True
@@ -159,6 +176,7 @@ class Icarus:
                 st.write("Current State: " + self.redis.get("state").upper())
 
             time.sleep(0.02)
+
 
 if __name__ == "__main__":
     icarus = Icarus()
