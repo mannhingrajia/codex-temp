@@ -1,0 +1,17 @@
+FROM python:3.9
+
+WORKDIR /app
+
+# copy requirements first, so the pip install is cached if no requirements are changed
+COPY requirements.txt .
+
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY . .
+
+ENV PYTHONUNBUFFERED=1
+ENV STREAMLIT_SERVER_PORT=8501
+
+EXPOSE 8501
+
+CMD [ "streamlit", "run", "atlas.py"]

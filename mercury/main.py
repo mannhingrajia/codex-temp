@@ -11,6 +11,7 @@ load_dotenv()
 import os
 
 use_server = os.environ["use_server"].lower() == "true"
+redis_host = os.environ.get("redis_host", "127.0.0.1")
 import random
 import time
 import signal
@@ -36,7 +37,7 @@ def make_ground_sub(server_ip, ground_sub_port):
 class GroundSub:
     def __init__(self) -> None:
         print("Initializing ground subscriber")
-        self.redis = redis.Redis(host="127.0.0.1", port=6379, decode_responses=True)
+        self.redis = redis.Redis(host=redis_host, port=6379, decode_responses=True)
         local_ip = "127.0.0.1"
         server_ip = "144.126.213.3"
         ip = server_ip if use_server else local_ip
@@ -73,8 +74,8 @@ class GroundSub:
                 self.redis.set("state", state)
 
             elif data_type == "gps":
-                # if gps_count % 1 == 0:
-                print(f"Received GPS data {gps_count}")
+                if gps_count % 10 == 0:
+                    print(f"Received GPS data {gps_count}")
                 # technically no need to make this new dict, but it's clearer
                 gps_dict = {
                     "altitude": data.get("altitude"),

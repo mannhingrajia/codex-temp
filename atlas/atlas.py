@@ -29,6 +29,8 @@ grid_width = 11
 grid_height = 14
 max_index = grid_width * grid_height - 1
 
+redis_host = os.environ.get("redis_host", "127.0.0.1")
+
 
 def get_grid():
     bl_corner = (32.6092372, -97.4840895)
@@ -46,7 +48,7 @@ class Atlas:
     # setup redis connection for the atlas topic thread
     def setup_atlas_redis(self):
         redis_client = redis.Redis(
-            host="127.0.0.1", port=6379, db=0, decode_responses=True
+            host=redis_host, port=6379, db=0, decode_responses=True
         )
 
         pubsub = redis_client.pubsub()
@@ -72,7 +74,7 @@ class Atlas:
     # setup redis connection for the target_prediction topic thread
     def setup_target_redis(self):
         redis_client = redis.Redis(
-            host="127.0.0.1", port=6379, db=0, decode_responses=True
+            host=redis_host, port=6379, db=0, decode_responses=True
         )
 
         pubsub = redis_client.pubsub()
@@ -217,7 +219,7 @@ class Atlas:
         flight_path = deque(maxlen=50)  # to not have to store 10 billion points
         map_update_count = 0
         targets = []
-        self.redis = redis.Redis(host="127.0.0.1", port=6379, db=0)
+        self.redis = redis.Redis(host=redis_host, port=6379, db=0)
 
         info = st.empty()
         info.info("Loading grid...")

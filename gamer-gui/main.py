@@ -25,8 +25,8 @@ import cv2
 import imutils
 import numpy as np
 from PySide6 import QtCore, QtWidgets
-from PySide6.QtCore import QObject, QEvent
-from PySide6.QtGui import QImage, QPixmap
+from PySide6.QtCore import QObject, QEvent, Qt
+from PySide6.QtGui import QImage, QPixmap, QPalette, QColor
 from PySide6.QtWidgets import (
     QLabel,
     QMainWindow,
@@ -693,7 +693,12 @@ class GamerGuiKeyPressFilter(QObject):
                 text = (
                     event.keyCombination().key().name
                 )  # .decode(encoding="utf-8") may be required later
-                print(f"Modifier? {text}")
+                print(f"Modifier? {event.modifiers()} + {text}")
+                if (
+                    event.modifiers() == Qt.ControlModifier
+                    and event.key() == Qt.Key.Key_F
+                ):
+                    widget.showNormal()
             if text in ["1", "2", "3", "4", "5"]:
                 previous = widget.selected_bin
                 widget.selected_bin = int(text)
@@ -726,8 +731,18 @@ class GamerGuiKeyPressFilter(QObject):
         return False
 
 
+def set_text_colour(app: QApplication, colour: str):
+    palette = app.palette()
+    text_color = QColor(colour)
+    palette.setColor(QPalette.Text, text_color)
+    palette.setColor(QPalette.ButtonText, text_color)
+    palette.setColor(QPalette.WindowText, text_color)
+    app.setPalette(palette)
+
+
 if __name__ == "__main__":
     app = QApplication(sys.argv)
+    set_text_colour(app, "black")
     window = GamerGui()
     window.show()
     sys.exit(app.exec())

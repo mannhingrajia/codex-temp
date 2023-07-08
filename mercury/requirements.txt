@@ -1,2 +1,3 @@
-redis
-zmq
+redis==4.5.5
+pyzmq==25.0.2
+python-dotenv==1.0.0

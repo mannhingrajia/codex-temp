@@ -1,0 +1,44 @@
+version: '3'
+services:
+  redis:
+    # just use redis' image
+    image: redis/redis-stack:latest
+    ports:
+      - "6379:6379"
+      - "8001:8001"
+    volumes:
+      - redis_data:/data
+
+
+  mercury:
+    # build our own image from mercury/Dockerfile
+    build:
+      context: mercury/
+    env_file:
+      - .env
+    environment:
+      redis_host: "redis"
+
+
+  atlas:
+    build:
+      context: atlas/
+      dockerfile: Dockerfile-atlas
+    ports:
+        - "8501:8501"
+    environment:
+      redis_host: "redis"
+
+
+  icarus:
+    build:
+      context: atlas/
+      dockerfile: Dockerfile-icarus
+    ports:
+      - "8502:8502"
+    environment:
+      redis_host: "redis"
+
+
+volumes:
+  redis_data:

@@ -18,6 +18,8 @@ from atlas_classes import AtlasDataPacket
 
 default_text_size = 15  # rem
 
+redis_host = os.environ.get("redis_host", "127.0.0.1")
+
 
 class Icarus:
     # class variables for the data packet and state
@@ -25,7 +27,7 @@ class Icarus:
     state = "IDLE"
     pada_drop_flag = False
 
-    redis = redis.Redis(host="127.0.0.1", port=6379, db=0, decode_responses=True)
+    redis = redis.Redis(host=redis_host, port=6379, db=0, decode_responses=True)
 
     # setup the session state variables especially for the slider
     def setup_session(self):
@@ -48,7 +50,7 @@ class Icarus:
     # setup the redis connection for the atlas topic thread
     def setup_atlas_redis(self):
         redis_client = redis.Redis(
-            host="127.0.0.1", port=6379, db=0, decode_responses=True
+            host=redis_host, port=6379, db=0, decode_responses=True
         )
 
         pubsub = redis_client.pubsub()

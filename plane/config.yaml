@@ -2,7 +2,7 @@
 # config file for config stuff
 
 # preflight, idle, collect
-start_mode: collect
+start_mode: preflight
 
 # automatically arm the pixhawk on boot
 peripherals:

@@ -33,6 +33,7 @@ class Sensors:
                 1,
             )
             print(f"{datetime.now()} [Pixhawk] - Connection successful")
+            self.generator = None
 
         except Exception as e:
             print(f"{datetime.now()} [Pixhawk] - Connection failed, using fake data")
@@ -98,9 +99,11 @@ class Sensors:
                 sleep(0.03333)  # To achieve 30Hz data rate
 
     def read_gps(self, zmq_queue, gps_format):
+        gps_count = 0
         while True:
             gps_data = copy(gps_format)
-
+            if gps_count % 20 == 0:
+                print(f"Read GPS data {gps_count}")
             if self.fake:
                 lat, long, alt = next(self.generator)
                 gps_data["bearing"] = round(random.uniform(-15, 15), 4)
@@ -119,6 +122,7 @@ class Sensors:
                 gps_data["longitude"] = gps.lon
                 gps_data["bearing"] = gps.hdg / 100.0
 
+            gps_count += 1
             # Add timestamp and push gps packet to zmq queue
             gps_data["timestamp"] = time.time_ns() // 1000000
             # print(gps_data)
