@@ -84,15 +84,5 @@ The member will then create a branch and work on the feature. The member should 
 is complete and attach a screen recording of the feature working. For integration features, note that a live demo might
 be preferred - arrange a time to do this with a lead. The leads will then review the PR and either request changes or merge your branch into main.
 
-
-### Snapshots
-Snapshots are moments in time, with a commit hash, where the system was working. It is useful to have a bedrock to return
-to when things break.
-
-5/19/2023:
-1. Set up the poetry environment with `poetry install` and activate the virtual environment if not already activated
-2. Install and run Redis (Memurai if on Windows)
-3. Open 3 different VSCode windows and run these in the terminals:
-    1. `python plane/plane.py` should start printing that it is sending fake images
-    2. `python mercury/main.py` should start receiving images and adding them to the database/publishing to the GUI
-    3. `python gamer-gui/main.py` should be receiving and displaying images on the GUI. You should be able to control the state of the plane with the UI
+## Snapshots
+See the [releases](https://github.com/ubcaerodesign/codex/releases) page for snapshots that describe how to run the code.
