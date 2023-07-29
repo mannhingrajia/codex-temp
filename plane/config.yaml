@@ -8,7 +8,7 @@ start_mode: preflight
 peripherals:
   # sensor_port    : com6 # windows config
   sensor_port    : /dev/ttyACM0 # raspi port
-  use_camera     : False
+  use_camera     : True
   display_size   : [1920, 1080]
   camera_source  : 0
   video_file     : fake_data/flyover.mp4 # used if use_camera is false

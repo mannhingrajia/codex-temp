@@ -41,6 +41,7 @@ from peripherals.comms import PlanePub, PlaneSub
 from peripherals.sensors import Sensors
 from peripherals.servos import Servos
 from peripherals.sprite import Pada
+from peripherals.camera import Camera
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -83,7 +84,7 @@ class Plane:
 
         # Init camera and sensors
         self.init_log_files()
-        self.init_camera()
+        self.camera = Camera(peripherals_config, devel_config, img_data_format, self.data_directory, self.count, self.zmq_queue)
         self.init_communications()
 
         # Initialize sensors and read constantly
@@ -102,9 +103,10 @@ class Plane:
             self.log(e)
             self.log("Caught exception, exiting")
             traceback.print_exc()
-            self.cap.release()
+            self.camera.dispose_camera
+            '''self.cap.release()
             cv2.destroyAllWindows()
-            sys.exit(1)
+            sys.exit(1)'''
 
     def preflight_checks(self):
         """Calibrate altitude and perform other checks before starting sensor threads"""
@@ -152,13 +154,13 @@ class Plane:
                 sm.state = States.IDLE
 
             elif self.state == States.IDLE:
-                """Just send sensor data, just wait for ground to send start command"""
-                if command and command.get("type") == "capture":
-                    self.read_image()
+                ''' Just send sensor data, just wait for ground to send start command'''
+                if command and command.get("type") == 'capture':
+                    self.camera.read_image()
 
             elif self.state == States.COLLECT:
-                """Send image + sensor data"""
-                self.read_image()
+                ''' Send image + sensor Tdata '''
+                self.camera.read_image()
                 if command and command.get("type") == "set_target":
                     # Target validation, only change state if target != None
                     if command.get("latitude") and command.get("longitude"):
@@ -196,10 +198,11 @@ class Plane:
                 ]  # Need to convert to string or else ZMQ can't serialize the data
                 state_data["timestamp"] = time.time_ns() // 1000000
                 self.zmq_queue.put(state_data)
-                sleep(0.05)  # Allow state_data to send to ground
-                self.cap.release()
+                sleep(0.05) # Allow state_data to send to ground
+                self.camera.dispose_camera
+                '''self.cap.release()
                 cv2.destroyAllWindows()
-                sys.exit(0)
+                sys.exit(0)'''
 
             # Handle manual override for state
             if command and command.get("type") == "set_state":
@@ -236,14 +239,15 @@ class Plane:
 
         self.log(f"Outputting flight log to {self.data_directory}")
 
-    def init_camera(self):
-        """Sets up opencv video output by checking the config"""
+    '''def init_camera(self):
+        """ Sets up opencv video output by checking the config """
         if peripherals_config["use_camera"]:
             video_source = peripherals_config["camera_source"]
         else:
             plane_py_dir = os.path.dirname(os.path.abspath(__file__))
             video_source = os.path.join(plane_py_dir, peripherals_config["video_file"])
         self.cap = cv2.VideoCapture(video_source)
+    '''
 
     def init_communications(self):
         """
@@ -306,8 +310,8 @@ class Plane:
             traceback.print_exc()
             return None
 
-    def read_image(self):
-        """Reads the video source and tries to save it to file as well"""
+    '''def read_image(self):
+        """ Reads the video source and tries to save it to file as well """
 
         ret, frame = self.cap.read()
 
@@ -349,7 +353,7 @@ class Plane:
         img_data["image"] = jpg_buffer.tolist()
         img_data["timestamp"] = time.time_ns() // 1000000
         self.zmq_queue.put(img_data)
-
+    '''
     def arm_pada(self, target_lat, target_long):
         self.pada = Pada()
         self.pada.arm_pada()
