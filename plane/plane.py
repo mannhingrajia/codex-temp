@@ -214,13 +214,17 @@ class Plane:
         """Sets up file directory for writing logs and data."""
         now = datetime.now()
 
-        # check if the directories exist and if they don't, make them
-        if not os.path.isdir(logging_config["data_directory"]):
-            os.makedirs(logging_config["data_directory"])
-
-        self.data_directory = now.strftime(
-            f"{logging_config['data_directory']}/%Y_%m_%d_%H.%M.%S"
+        logging_directory = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)),
+            logging_config["data_directory"],
         )
+
+        # check if the directories exist and if they don't, make them
+        if not os.path.isdir(logging_directory):
+            os.makedirs(logging_directory)
+
+        timestamp = now.strftime("%Y_%m_%d_%H.%M.%S")
+        self.data_directory = os.path.join(logging_directory, timestamp)
         os.makedirs(self.data_directory)
         self.data_file = f"{self.data_directory}/!data.csv"
         self.log_file = now.strftime(f"{self.data_directory}/!log.txt")
