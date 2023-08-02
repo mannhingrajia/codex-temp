@@ -2,7 +2,7 @@
 # config file for config stuff
 
 # preflight, idle, collect
-start_mode: preflight
+start_mode: collect
 
 # automatically arm the pixhawk on boot
 peripherals:
@@ -28,7 +28,7 @@ logging:
 
 development:
   use_localhost : True # deprecated, use .env file's use_server option instead
-  show_images   : False # plane.py will show you the video feed
+  show_images   : True # plane.py will show you the video feed
   debug         : True
   errors        : True
 

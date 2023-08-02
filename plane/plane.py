@@ -104,9 +104,6 @@ class Plane:
             self.log("Caught exception, exiting")
             traceback.print_exc()
             self.camera.dispose_camera
-            '''self.cap.release()
-            cv2.destroyAllWindows()
-            sys.exit(1)'''
 
     def preflight_checks(self):
         """Calibrate altitude and perform other checks before starting sensor threads"""
@@ -200,9 +197,6 @@ class Plane:
                 self.zmq_queue.put(state_data)
                 sleep(0.05) # Allow state_data to send to ground
                 self.camera.dispose_camera
-                '''self.cap.release()
-                cv2.destroyAllWindows()
-                sys.exit(0)'''
 
             # Handle manual override for state
             if command and command.get("type") == "set_state":
@@ -238,16 +232,6 @@ class Plane:
         #     f.write(str(list(data_format.keys())).strip("[]") + "\n")
 
         self.log(f"Outputting flight log to {self.data_directory}")
-
-    '''def init_camera(self):
-        """ Sets up opencv video output by checking the config """
-        if peripherals_config["use_camera"]:
-            video_source = peripherals_config["camera_source"]
-        else:
-            plane_py_dir = os.path.dirname(os.path.abspath(__file__))
-            video_source = os.path.join(plane_py_dir, peripherals_config["video_file"])
-        self.cap = cv2.VideoCapture(video_source)
-    '''
 
     def init_communications(self):
         """
@@ -310,50 +294,6 @@ class Plane:
             traceback.print_exc()
             return None
 
-    '''def read_image(self):
-        """ Reads the video source and tries to save it to file as well """
-
-        ret, frame = self.cap.read()
-
-        # Loop video if not a webcam
-        if not ret and not peripherals_config["use_camera"]:
-            self.cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
-            ret, frame = self.cap.read()
-
-        # Save data if we were using an actual camera
-        elif ret and peripherals_config["use_camera"]:
-            save_ret = cv2.imwrite(f"{self.data_directory}/{self.count}.jpg", frame)
-            if save_ret:
-                self.count += 1
-            else:
-                self.log("Error saving image to disk")
-        elif ret and not peripherals_config["use_camera"]:
-            self.log("Sent fake image")
-        else:
-            self.log(
-                "Error reading physical camera: Check the config or wiring", error=True
-            )
-
-        if devel_config["show_images"]:
-            display = cv2.resize(frame, dsize=tuple(peripherals_config["display_size"]))
-            cv2.imshow(f"Camera", display)
-            cv2.waitKey(1)
-
-        # Resize image from 1080x1920p to 540x960p
-        frame = imutils.resize(frame, width=384)
-
-        # Jpegify image
-        JPEG_QUALITY = 80
-        ret, jpg_buffer = cv2.imencode(
-            ".jpg", frame, [int(cv2.IMWRITE_JPEG_QUALITY), JPEG_QUALITY]
-        )
-
-        # Push img packet to zmq queue
-        img_data = copy(img_data_format)
-        img_data["image"] = jpg_buffer.tolist()
-        img_data["timestamp"] = time.time_ns() // 1000000
-        self.zmq_queue.put(img_data)
-    '''
     def arm_pada(self, target_lat, target_long):
         self.pada = Pada()
         self.pada.arm_pada()

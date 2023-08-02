@@ -72,4 +72,4 @@ class Camera():
       #release resources used
       self.cap.release()
       cv2.destroyAllWindows()
-      sys.exit(1)
+      sys.exit(0)
