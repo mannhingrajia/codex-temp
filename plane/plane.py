@@ -84,12 +84,12 @@ class Plane:
 
         # Init camera and sensors
         self.init_log_files()
-        self.camera = Camera(peripherals_config, devel_config, img_data_format, self.data_directory, self.count, self.zmq_queue)
         self.init_communications()
 
         # Initialize sensors and read constantly
         self.sensors = Sensors(peripherals_config["sensor_port"])
         self.servos = Servos() if is_raspberrypi() else None  # @TODO rewrite servo and
+        self.camera = Camera(peripherals_config, devel_config, img_data_format, self.data_directory, self.zmq_queue)
 
         if self.sensors.fake:
             self.log("Using randomly generated data, is the Pixhawk connected?")
@@ -103,7 +103,7 @@ class Plane:
             self.log(e)
             self.log("Caught exception, exiting")
             traceback.print_exc()
-            self.camera.dispose_camera
+            self.camera.dispose_camera()
 
     def preflight_checks(self):
         """Calibrate altitude and perform other checks before starting sensor threads"""
@@ -196,7 +196,7 @@ class Plane:
                 state_data["timestamp"] = time.time_ns() // 1000000
                 self.zmq_queue.put(state_data)
                 sleep(0.05) # Allow state_data to send to ground
-                self.camera.dispose_camera
+                self.camera.dispose_camera()
 
             # Handle manual override for state
             if command and command.get("type") == "set_state":

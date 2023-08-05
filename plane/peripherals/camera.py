@@ -6,25 +6,25 @@ from copy import copy
 import time
 
 class Camera():
-    def __init__(self, peripherals_config, devel_config, img_data_format, data_directory, count, zmq_queue):
+    def __init__(self, peripherals_config, devel_config, img_data_format, data_directory, zmq_queue):
       """ Sets up opencv video output by checking the config """
       self.peripherals_config = peripherals_config
-      self.use_camera = peripherals_config["use_camera"]
-      self.display_size = self.peripherals_config["display_size"]
-      
       self.devel_config = devel_config
-      self.show_images = self.devel_config["show_images"]
-
       self.image_format = img_data_format
       self.data_directory = data_directory
-      self.count = count
       self.zmq_queue = zmq_queue
 
+      self.use_camera = peripherals_config["use_camera"]
+      self.display_size = peripherals_config["display_size"]
+      self.show_images = devel_config["show_images"]
+      self.video_file = peripherals_config["video_file"]
+      self.camera_source = peripherals_config["camera_source"]
+
       if self.use_camera:
-        video_source = peripherals_config["camera_source"]
+        video_source = self.camera_source
       else:
         plane_py_dir = os.path.dirname(os.path.abspath(__file__))
-        video_source = os.path.join(plane_py_dir, peripherals_config["video_file"])
+        video_source = os.path.join(plane_py_dir, self.video_file)
       self.cap = cv2.VideoCapture(video_source)
         
 
