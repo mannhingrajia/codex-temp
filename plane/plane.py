@@ -71,7 +71,6 @@ with open(config_path, "r") as yml_file:
 
 class Plane:
     def __init__(self):
-        self.count = 0  # used for images
         self.state = (
             States.COLLECT
             if start_mode.lower() == "collect"

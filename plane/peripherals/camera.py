@@ -8,6 +8,7 @@ import time
 class Camera():
     def __init__(self, peripherals_config, devel_config, img_data_format, data_directory, zmq_queue):
       """ Sets up opencv video output by checking the config """
+      self.count = 0  # used for images
       self.peripherals_config = peripherals_config
       self.devel_config = devel_config
       self.image_format = img_data_format
