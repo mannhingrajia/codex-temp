@@ -12,8 +12,6 @@ import os
 
 use_server = os.environ["use_server"].lower() == "true"
 redis_host = os.environ.get("redis_host", "127.0.0.1")
-import random
-import time
 import signal
 
 # this is so we can Ctrl+C while ZMQ is waiting for a message
@@ -21,6 +19,7 @@ signal.signal(signal.SIGINT, signal.SIG_DFL)
 
 
 def make_ground_sub(server_ip, ground_sub_port):
+    """Helper function to make a ground sub. ZMQ requires you connect() to servers and bind() to yourself, it seems."""
     sub_address = f"tcp://{server_ip}:{ground_sub_port}"
     context = zmq.Context()
     context.setsockopt(zmq.LINGER, 1)
@@ -35,6 +34,8 @@ def make_ground_sub(server_ip, ground_sub_port):
 
 
 class GroundSub:
+    """Main class that is reading from the plane/the server over ZMQ. Redistributes to many things over Redis pubsub, and also saves to Redis."""
+
     def __init__(self) -> None:
         print("Initializing ground subscriber")
         self.redis = redis.Redis(host=redis_host, port=6379, decode_responses=True)
@@ -51,13 +52,14 @@ class GroundSub:
         while True:
             # read from plane ZMQ
             data = self.ground_sub.recv_json()
+
             # check type for img, imu, or gps
             data_type = data.get("type")
+
             if data_type == "img":
+                # if it's an img packet, use redis to pubsub it to ggui
                 if img_count % 10 == 0:
                     print(f"Received image {img_count}")
-                # if img, use redis to pubsub it to ggui and vision
-                # also keep a key:value store of an imageid:timestamp for that image for later
                 img_count += 1
                 self.redis.publish(
                     "image",
@@ -67,13 +69,14 @@ class GroundSub:
                 )
 
             elif data_type == "state":
+                # if it's a state packet, set a simple variable in redis for Icarus to read (might be changed soon)
                 print("Received plane state")
                 state = data.get("state")
                 print(f"Setting state in redis: {state}")
-                #
                 self.redis.set("state", state)
 
             elif data_type == "gps":
+                # if it's a gps packet, store it in a redis stream for gamer gui to fetch the gps that matches an image in log(n) time, and pubsub it to atlas to display the flight path (might change soon)
                 if gps_count % 10 == 0:
                     print(f"Received GPS data {gps_count}")
                 # technically no need to make this new dict, but it's clearer
@@ -84,7 +87,6 @@ class GroundSub:
                     "bearing": data.get("bearing"),
                 }
                 timestamp = data.get("timestamp")
-                # store in a redis stream, which is like a sorted list that any process can access
                 self.redis.xadd("gps", gps_dict, id=timestamp)
                 self.redis.publish("atlas", json.dumps(gps_dict))
                 gps_count += 1
