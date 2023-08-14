@@ -1,75 +1,76 @@
-import threading
-import cv2
-from datetime import date, datetime
 import os
-from ..utilities.helpers import millis, fake_data_gen, print_to_ascii
+import sys
+import cv2
+import imutils
+from copy import copy
+import time
 
+class Camera():
+    def __init__(self, peripherals_config, devel_config, img_data_format, data_directory, zmq_queue):
+      """ Sets up opencv video output by checking the config """
+      self.count = 0  # used for images
+      self.peripherals_config = peripherals_config
+      self.devel_config = devel_config
+      self.image_format = img_data_format
+      self.data_directory = data_directory
+      self.zmq_queue = zmq_queue
 
-class Camera:
-    def init_camera(self, sensors_config, fake=False):
-        """
-        Sets up opencv video output by checking the config
-        """
-        self.fake = fake
-        self.test_images = []
+      self.use_camera = peripherals_config["use_camera"]
+      self.display_size = peripherals_config["display_size"]
+      self.show_images = devel_config["show_images"]
+      self.video_file = peripherals_config["video_file"]
+      self.camera_source = peripherals_config["camera_source"]
 
-        if sensors_config["use_camera"]:
-            video_source = sensors_config["camera_source"]
+      if self.use_camera:
+        video_source = self.camera_source
+      else:
+        plane_py_dir = os.path.dirname(os.path.abspath(__file__))
+        video_source = os.path.join(plane_py_dir, self.video_file)
+      self.cap = cv2.VideoCapture(video_source)
+        
 
-        else:
-            video_file = sensors_config["video_file"]
-            plane_py_dir = os.path.dirname(os.path.abspath(__file__))
-            video_source = os.path.join(plane_py_dir, video_file)
+    def read_image(self):
+      """ Reads the video source and tries to save it to file as well """
 
-        # peripheral setup
-        self.cap = cv2.VideoCapture(video_source)
+      ret, frame = self.cap.read()
 
-        t = threading.Thread(target=self.read_image)
-        t.start()
-
-        datetime.sleep(1.0)
-
-    def read_image(self, sensors_config, devel_config):
-        if self.fake:
-            return self.read_fake()
-        """
-        Reads the video source and tries to save it to file
-        """
+      # Loop video if not a webcam
+      if not ret and not self.use_camera:
+        self.cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
         ret, frame = self.cap.read()
 
-        if not ret and not sensors_config["use_camera"]:
-            # loop video if not a webcam
-            self.cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
-
-        elif ret and sensors_config["use_camera"]:
-            # save data if we were using an actual camera
-            if not cv2.imwrite(f"{self.data_directory}/{self.count}.jpg", frame):
-                self.log("Error saving image to disk")
-
+      # Save data if we were using an actual camera
+      elif ret and self.use_camera:
+        save_ret = cv2.imwrite(f"{self.data_directory}/{self.count}.jpg", frame)
+        if save_ret:
+          self.count += 1
         else:
-            self.log(
-                "Error reading physical camera: Check the config or wiring", error=True
-            )
+          self.log("Error saving image to disk")
+      elif ret and not self.use_camera:
+        self.log("Sent fake image")
+      else:
+        self.log("Error reading physical camera: Check the config or wiring", error=True)
 
-        if devel_config["show_images"]:
-            display = cv2.resize(frame, dsize=tuple(sensors_config["display_size"]))
-            cv2.imshow(f"Camera", display)
-            cv2.waitKey(1)
+      if self.show_images:
+        display = cv2.resize(frame, dsize=tuple(self.display_size))
+        cv2.imshow(f"Camera", display)
+        cv2.waitKey(1)
 
-        if devel_config["show_ascii"]:
-            display = cv2.resize(frame, dsize=tuple(sensors_config["display_size"]))
-            print_to_ascii(display)
+      # Resize image from 1080x1920p to 540x960p
+      frame = imutils.resize(frame, width=384)
 
-        return frame
+      # Jpegify image
+      JPEG_QUALITY = 80
+      ret, jpg_buffer = cv2.imencode(".jpg", frame, [int(cv2.IMWRITE_JPEG_QUALITY), JPEG_QUALITY])
 
-    # What we doing here boss?
-    def read_fake(self):
-        if not self.test_images:
-            raise ValueError("No test images have been set")
-
-        for img in self.test_images:
-            frame = cv2.imread(img)
-            yield frame
-
-    def add_test_image(self, img_path):
-        self.test_images.append(img_path)
+      # Push img packet to zmq queue
+      img_data = copy(self.image_format)
+      img_data["image"] = jpg_buffer.tolist()
+      img_data["timestamp"] = time.time_ns() // 1000000
+      self.zmq_queue.put(img_data)    # to be implemented
+        
+    def dispose_camera(self):
+      #release resources used
+      self.cap.release()
+      cv2.destroyAllWindows()
+      sys.exit(0)

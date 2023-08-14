@@ -41,6 +41,7 @@ from peripherals.comms import PlanePub, PlaneSub
 from peripherals.sensors import Sensors
 from peripherals.servos import Servos
 from peripherals.sprite import Pada
+from peripherals.camera import Camera
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -70,7 +71,6 @@ with open(config_path, "r") as yml_file:
 
 class Plane:
     def __init__(self):
-        self.count = 0  # used for images
         self.state = (
             States.COLLECT
             if start_mode.lower() == "collect"
@@ -83,12 +83,12 @@ class Plane:
 
         # Init camera and sensors
         self.init_log_files()
-        self.init_camera()
         self.init_communications()
 
         # Initialize sensors and read constantly
         self.sensors = Sensors(peripherals_config["sensor_port"])
         self.servos = Servos() if is_raspberrypi() else None  # @TODO rewrite servo and
+        self.camera = Camera(peripherals_config, devel_config, img_data_format, self.data_directory, self.zmq_queue)
 
         if self.sensors.fake:
             self.log("Using randomly generated data, is the Pixhawk connected?")
@@ -102,9 +102,7 @@ class Plane:
             self.log(e)
             self.log("Caught exception, exiting")
             traceback.print_exc()
-            self.cap.release()
-            cv2.destroyAllWindows()
-            sys.exit(1)
+            self.camera.dispose_camera()
 
     def preflight_checks(self):
         """Calibrate altitude and perform other checks before starting sensor threads"""
@@ -152,13 +150,13 @@ class Plane:
                 sm.state = States.IDLE
 
             elif self.state == States.IDLE:
-                """Just send sensor data, just wait for ground to send start command"""
-                if command and command.get("type") == "capture":
-                    self.read_image()
+                ''' Just send sensor data, just wait for ground to send start command'''
+                if command and command.get("type") == 'capture':
+                    self.camera.read_image()
 
             elif self.state == States.COLLECT:
-                """Send image + sensor data"""
-                self.read_image()
+                ''' Send image + sensor Tdata '''
+                self.camera.read_image()
                 if command and command.get("type") == "set_target":
                     # Target validation, only change state if target != None
                     if command.get("latitude") and command.get("longitude"):
@@ -196,10 +194,8 @@ class Plane:
                 ]  # Need to convert to string or else ZMQ can't serialize the data
                 state_data["timestamp"] = time.time_ns() // 1000000
                 self.zmq_queue.put(state_data)
-                sleep(0.05)  # Allow state_data to send to ground
-                self.cap.release()
-                cv2.destroyAllWindows()
-                sys.exit(0)
+                sleep(0.05) # Allow state_data to send to ground
+                self.camera.dispose_camera()
 
             # Handle manual override for state
             if command and command.get("type") == "set_state":
@@ -239,15 +235,6 @@ class Plane:
         #     f.write(str(list(data_format.keys())).strip("[]") + "\n")
 
         self.log(f"Outputting flight log to {self.data_directory}")
-
-    def init_camera(self):
-        """Sets up opencv video output by checking the config"""
-        if peripherals_config["use_camera"]:
-            video_source = peripherals_config["camera_source"]
-        else:
-            plane_py_dir = os.path.dirname(os.path.abspath(__file__))
-            video_source = os.path.join(plane_py_dir, peripherals_config["video_file"])
-        self.cap = cv2.VideoCapture(video_source)
 
     def init_communications(self):
         """
@@ -309,50 +296,6 @@ class Plane:
             self.log(f"Error reading ground message: {e}", error=True)
             traceback.print_exc()
             return None
-
-    def read_image(self):
-        """Reads the video source and tries to save it to file as well"""
-
-        ret, frame = self.cap.read()
-
-        # Loop video if not a webcam
-        if not ret and not peripherals_config["use_camera"]:
-            self.cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
-            ret, frame = self.cap.read()
-
-        # Save data if we were using an actual camera
-        elif ret and peripherals_config["use_camera"]:
-            save_ret = cv2.imwrite(f"{self.data_directory}/{self.count}.jpg", frame)
-            if save_ret:
-                self.count += 1
-            else:
-                self.log("Error saving image to disk")
-        elif ret and not peripherals_config["use_camera"]:
-            self.log("Sent fake image")
-        else:
-            self.log(
-                "Error reading physical camera: Check the config or wiring", error=True
-            )
-
-        if devel_config["show_images"]:
-            display = cv2.resize(frame, dsize=tuple(peripherals_config["display_size"]))
-            cv2.imshow(f"Camera", display)
-            cv2.waitKey(1)
-
-        # Resize image from 1080x1920p to 540x960p
-        frame = imutils.resize(frame, width=384)
-
-        # Jpegify image
-        JPEG_QUALITY = 80
-        ret, jpg_buffer = cv2.imencode(
-            ".jpg", frame, [int(cv2.IMWRITE_JPEG_QUALITY), JPEG_QUALITY]
-        )
-
-        # Push img packet to zmq queue
-        img_data = copy(img_data_format)
-        img_data["image"] = jpg_buffer.tolist()
-        img_data["timestamp"] = time.time_ns() // 1000000
-        self.zmq_queue.put(img_data)
 
     def arm_pada(self, target_lat, target_long):
         self.pada = Pada()
