@@ -1,0 +1,56 @@
+body {
+  display: flex;
+  margin: 0;
+  background-color: #1F2937;
+  align-items: center;
+  justify-content: center;
+}
+
+.App {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100vh;
+  color: #fff;
+  font-family: 'Trebuchet MS', 'Lucida Sans Unicode', 'Lucida Grande', 'Lucida Sans', Arial, sans-serif;
+}
+
+.main-data {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border: 2px solid white;
+  border-radius: 20px;
+  background-color: #263264;
+  padding: 2vw;
+}
+
+.data-header, .data-value {
+  color: white;
+  font-size: 40px;
+  margin: 0;
+}
+
+.data-value {
+  font-size: 150px;
+}
+
+@media only screen and (max-width: 768px) {
+  .data-header, .data-value {
+    font-size: 20px;
+  }
+
+  .data-value {
+    font-size: 60px;
+  }
+}
+
+@media only screen and (min-width: 1280px) {
+  .data-header{
+    font-size: 40px;
+  }
+
+  .data-value {
+    font-size: 150px;
+  }
+}
