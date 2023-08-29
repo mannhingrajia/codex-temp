@@ -88,10 +88,3 @@ class PlaneSub:
         with open(self.log_file, "a") as log:
             log.write(message + "\n")
         print(message)
-
-
-class NumpyArrayEncoder(JSONEncoder):
-    def default(self, obj):
-        if isinstance(obj, np.ndarray):
-            return obj.tolist()
-        return JSONEncoder.default(self, obj)

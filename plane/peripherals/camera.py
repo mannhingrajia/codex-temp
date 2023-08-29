@@ -3,16 +3,18 @@ import sys
 import cv2
 import imutils
 from copy import copy
+from datetime import datetime
 import time
 
 class Camera():
-    def __init__(self, peripherals_config, devel_config, img_data_format, data_directory, zmq_queue):
+    def __init__(self, peripherals_config, devel_config, img_data_format, data_directory, log_file, zmq_queue):
       """ Sets up opencv video output by checking the config """
       self.count = 0  # used for images
       self.peripherals_config = peripherals_config
       self.devel_config = devel_config
       self.image_format = img_data_format
       self.data_directory = data_directory
+      self.log_file = log_file
       self.zmq_queue = zmq_queue
 
       self.use_camera = peripherals_config["use_camera"]
@@ -24,10 +26,10 @@ class Camera():
       if self.use_camera:
         video_source = self.camera_source
       else:
-        plane_py_dir = os.path.dirname(os.path.abspath(__file__))
+        plane_py_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         video_source = os.path.join(plane_py_dir, self.video_file)
       self.cap = cv2.VideoCapture(video_source)
-        
+
 
     def read_image(self):
       """ Reads the video source and tries to save it to file as well """
@@ -68,7 +70,22 @@ class Camera():
       img_data["image"] = jpg_buffer.tolist()
       img_data["timestamp"] = time.time_ns() // 1000000
       self.zmq_queue.put(img_data)    # to be implemented
-        
+
+    def log(self, message, error=False):
+            """Fancier print"""
+            message = (
+                f"{datetime.now()} [Camera - {(']').ljust(11)} {message}"
+            )
+
+            if self.devel_config["debug"] and not error:
+                print(message)
+
+            if self.devel_config["errors"] and error:
+                print(message)
+
+            with open(self.log_file, "a") as log:
+                log.write(message + "\n")
+
     def dispose_camera(self):
       #release resources used
       self.cap.release()

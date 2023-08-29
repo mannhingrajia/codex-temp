@@ -1,19 +1,8 @@
-# Telemetry
+# Plane
 
-0MQ client and server code for getting images from a raspberry pi configured as an access point.
-
-`client.py` is intended to run on the airplane, while server.py is running on the ground. The onboard and ground 
-computers should be on the same wifi/access point. 
-
+Plane is the Python module running on the plane raspberry pi. It consists of driver classes to talk to sensors (gps, imu, etc), an on-board camera, and the pada drop servo. It also consists of a higher level communication class to publish sensor + image data to the server and send target gps coordinates to the pada.
 
 ## Getting started
-- Install Python 3
-- Install requirements with `pip install -r requirements.txt`
-- Run `python localtest.py` to run both the client and server.
-- The local test runs both the client and server, but in reality the client will be on the plane and the server
-will probably be integrated into Dash
+See Codex's README/Releases on how to run Plane with everything else using Docker.
 
-## Troubleshooting
-dependency issue solves:
-
-sudo pat-get install libatlas-base-dev libjasper-dev libqtgui4 python3-pygq5
+To run Plane on its own, you will need to ensure the server script is running (see [How to Connect to Server](https://docs.google.com/document/d/1o-YZdZj_K0m3nOGJ-WIMQkkOSGmo8YLEUohOpQV5k74/edit)) and that the rest of Codex's Poetry setup is complete, then it's simply `python plane/plane.py`s

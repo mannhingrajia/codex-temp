@@ -1,4 +1,3 @@
-
 # config file for config stuff
 
 # preflight, idle, collect
@@ -17,17 +16,15 @@ peripherals:
   servo_pin      : 69
 
 communication:
-  frequency: 1
   plane_pub_port : 5555
   plane_sub_port : 5556
-  server_ip   : 144.126.213.3 # remote server ip
+  server_ip      : 144.126.213.3 # remote server ip
 
 logging:
   terminal_log   : True
   data_directory : flight_data/
 
 development:
-  use_localhost : True # deprecated, use .env file's use_server option instead
   show_images   : False # plane.py will show you the video feed
   debug         : True
   errors        : True

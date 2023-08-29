@@ -26,11 +26,10 @@ An ethereal beauty to endure.
 """
 
 import os
-import sys
 import json
 import yaml
 import traceback
-import imutils
+import logging
 from copy import copy
 from datetime import datetime
 from queue import Queue
@@ -45,9 +44,7 @@ from peripherals.camera import Camera
 from dotenv import load_dotenv
 
 load_dotenv()
-
 use_server = os.environ["use_server"].lower() == "true"
-
 
 # use config["stuff"] to configure things in the code
 plane_py_dir = os.path.dirname(os.path.abspath(__file__))
@@ -68,7 +65,6 @@ with open(config_path, "r") as yml_file:
     except yaml.YAMLError as exc:
         print(exc)
 
-
 class Plane:
     def __init__(self):
         self.state = (
@@ -88,7 +84,7 @@ class Plane:
         # Initialize sensors and read constantly
         self.sensors = Sensors(peripherals_config["sensor_port"])
         self.servos = Servos() if is_raspberrypi() else None  # @TODO rewrite servo and
-        self.camera = Camera(peripherals_config, devel_config, img_data_format, self.data_directory, self.zmq_queue)
+        self.camera = Camera(peripherals_config, devel_config, img_data_format, self.data_directory, self.log_file, self.zmq_queue)
 
         if self.sensors.fake:
             self.log("Using randomly generated data, is the Pixhawk connected?")
@@ -119,6 +115,7 @@ class Plane:
         # Start state machine
         sm = StateMachine(self.state)
         self.log("Starting State Machine")
+        self.preflight_checks()
 
         target_lat = None
         target_long = None
@@ -146,7 +143,6 @@ class Plane:
             # Check plane states
             if self.state == States.PREFLIGHT:
                 """Run preflight checks and then go to idle mode"""
-                self.preflight_checks()
                 sm.state = States.IDLE
 
             elif self.state == States.IDLE:
@@ -215,13 +211,14 @@ class Plane:
             logging_config["data_directory"],
         )
 
-        # check if the directories exist and if they don't, make them
+        # Check if the directories exist and if they don't, make them
         if not os.path.isdir(logging_directory):
             os.makedirs(logging_directory)
 
         timestamp = now.strftime("%Y_%m_%d_%H.%M.%S")
         self.data_directory = os.path.join(logging_directory, timestamp)
         os.makedirs(self.data_directory)
+
         self.data_file = f"{self.data_directory}/!data.csv"
         self.log_file = now.strftime(f"{self.data_directory}/!log.txt")
 
@@ -229,10 +226,6 @@ class Plane:
             f.write("Plane Config:\n")
             f.write(json.dumps(config, sort_keys=True, indent=2))
             f.write("\n\nLogs:\n")
-
-        # with open(self.data_file, "a", encoding="utf-8") as f:
-        #     f.write(str(now) + "\n")
-        #     f.write(str(list(data_format.keys())).strip("[]") + "\n")
 
         self.log(f"Outputting flight log to {self.data_directory}")
 
@@ -321,7 +314,6 @@ class Plane:
 
         with open(self.log_file, "a") as log:
             log.write(message + "\n")
-
 
 if __name__ == "__main__":
     plane = Plane()
