@@ -65,6 +65,7 @@ with open(config_path, "r") as yml_file:
     except yaml.YAMLError as exc:
         print(exc)
 
+
 class Plane:
     def __init__(self):
         self.state = (
@@ -84,7 +85,14 @@ class Plane:
         # Initialize sensors and read constantly
         self.sensors = Sensors(peripherals_config["sensor_port"])
         self.servos = Servos() if is_raspberrypi() else None  # @TODO rewrite servo and
-        self.camera = Camera(peripherals_config, devel_config, img_data_format, self.data_directory, self.log_file, self.zmq_queue)
+        self.camera = Camera(
+            peripherals_config,
+            devel_config,
+            img_data_format,
+            self.data_directory,
+            self.log_file,
+            self.zmq_queue,
+        )
 
         if self.sensors.fake:
             self.log("Using randomly generated data, is the Pixhawk connected?")
@@ -146,12 +154,12 @@ class Plane:
                 sm.state = States.IDLE
 
             elif self.state == States.IDLE:
-                ''' Just send sensor data, just wait for ground to send start command'''
-                if command and command.get("type") == 'capture':
+                """Just send sensor data, just wait for ground to send start command"""
+                if command and command.get("type") == "capture":
                     self.camera.read_image()
 
             elif self.state == States.COLLECT:
-                ''' Send image + sensor Tdata '''
+                """Send image + sensor Tdata"""
                 self.camera.read_image()
                 if command and command.get("type") == "set_target":
                     # Target validation, only change state if target != None
@@ -190,7 +198,7 @@ class Plane:
                 ]  # Need to convert to string or else ZMQ can't serialize the data
                 state_data["timestamp"] = time.time_ns() // 1000000
                 self.zmq_queue.put(state_data)
-                sleep(0.05) # Allow state_data to send to ground
+                sleep(0.05)  # Allow state_data to send to ground
                 self.camera.dispose_camera()
 
             # Handle manual override for state
@@ -314,6 +322,7 @@ class Plane:
 
         with open(self.log_file, "a") as log:
             log.write(message + "\n")
+
 
 if __name__ == "__main__":
     plane = Plane()
