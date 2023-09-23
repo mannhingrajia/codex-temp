@@ -38,9 +38,16 @@ my local venv anyway, so if it does its own thing just use the Poetry venv.
 To create a virtual environment, follow these steps:
 
 1. `python --version` to make sure you're using Python 3.9.13 and that it's installed properly
-2. `python -m venv .venv` to create a virtual environment in a directory called .venv
-3. `source .venv/bin/activate` (Linux) or `.\.venv\Scripts\activate` (Windows) to activate the virtual environment
-4. If you haven't already, git clone Codex into your local system and navigate to the root of the repo
+2. If you haven't already, git clone codex into your local system and navigate to the root of the repo:
+```bash
+git clone https://github.com/ubcaerodesign/codex.git
+cd codex
+```
+3. `python -m venv .venv` to create a virtual environment in a directory called .venv
+4. `source .venv/bin/activate` (Linux) or `.\.venv\Scripts\activate` (Windows) to activate the virtual environment
+On PowerShell, you might get a prompt to enable script running, this can be done in an Administrator
+PowerShell window with the command: `Set-ExecutionPolicy Unrestricted`. Close and open your PowerShell windows and 
+try activating again.
 5. `poetry install` to install all dependencies
 6. `pre-commit install` to set up pre-commit code formatting (see [this](https://medium.com/gousto-engineering-techbrunch/automate-python-code-formatting-with-black-and-pre-commit-ebc69dcc5e03))
 
@@ -50,8 +57,8 @@ PowerShell will lie to you and say that it's activated when it's not.
 If all the commands run without errors, you should be able to run any python script in this repo.
 
 ### Installing Docker
-Install Docker Desktop for your OS [here](https://docs.docker.com/desktop/). Open a terminal and you should be able to 
-run `docker --version` and `docker compose version`.
+Install Docker Desktop for your OS [here](https://docs.docker.com/desktop/). On Windows, choose the WSL backend if you 
+have a choice. Open a terminal and you should be able to run `docker --version` and `docker compose version`.
 
 Our documentation about Docker can be found [here](https://docs.google.com/document/d/1wTyrBEYIiRMZdCu6C5H7zol1Ke_rwyTmZB9FfMqc6j4/edit?usp=sharing)
 
