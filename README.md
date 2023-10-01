@@ -1,5 +1,3 @@
-test
-
 # Codex
 A monorepo with all of UBC AeroDesign's software. This is the software touched by the
 software team, so it does not include the analysis scripts used by the mechanical subteams
