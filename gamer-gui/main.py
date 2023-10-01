@@ -32,6 +32,7 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QApplication,
     QPlainTextEdit,
+    QTextEdit,
     QFrame,
     QSizePolicy,
 )
@@ -154,16 +155,17 @@ def cv_image_to_pixmap(frame):
 class QPlainTextEditLogger(logging.Handler):
     """Class that makes the Python logging module also log to the text edit box."""
 
-    def __init__(self, parent: QFrame):
-        super(QPlainTextEditLogger, self).__init__()
-
-        self.widget = QPlainTextEdit(parent)
-        self.widget.setLayout(parent.layout())
+    def __init__(self, parent):
+        super().__init__()
+        self.widget = QTextEdit()
+        self.widget.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        self.widget.setStyleSheet("background-color: white;")
+        parent.setWidget(self.widget)
         self.widget.setReadOnly(True)
 
     def emit(self, record):
         msg = self.format(record)
-        self.widget.appendPlainText(msg)
+        self.widget.append(msg)
 
     def write(self, m):
         pass
@@ -195,8 +197,8 @@ class GamerGui(QMainWindow):
             self.frame_medium = frame_medium
             self.frame_small = frame_small
 
-    class BinLabel(QLabel):
-        """Label used once we save something to the bin. Has the required things to calculate the x algorithm result"""
+    class StagingImage(QLabel):
+        """Label used once we save something to the staging area. Has the required things to calculate the x algorithm result"""
 
         def __init___(self):
             super(QLabel).__init__()
@@ -255,7 +257,6 @@ class GamerGui(QMainWindow):
 
         self.images_signal.connect(self.update_timeline)
 
-        self.selected_bin = 1
         self.predictions_sent_count = 0
         self.center_predictions_sent_count = 0
 
@@ -289,19 +290,6 @@ class GamerGui(QMainWindow):
         self.eventFilter = GamerGuiKeyPressFilter(parent=self)
         self.installEventFilter(self.eventFilter)
 
-        self.bins = [
-            self.ui.bin_1_shelf,
-            self.ui.bin_2_shelf,
-            self.ui.bin_3_shelf,
-            self.ui.bin_4_shelf,
-        ]
-        self.bin_labels = [
-            self.ui.bin1_label,
-            self.ui.bin2_label,
-            self.ui.bin3_label,
-            self.ui.bin4_label,
-        ]
-
         if not os.path.exists("logs"):
             os.mkdir("logs")
         log_path = os.path.join(
@@ -315,12 +303,11 @@ class GamerGui(QMainWindow):
             handlers=[
                 logging.FileHandler(log_path),
                 logging.StreamHandler(),
-                QPlainTextEditLogger(self.ui.logging_area),
+                QPlainTextEditLogger(self.ui.logging_scroll_container),
             ],
         )
         self.logger = logging.getLogger()
 
-        self.set_current_bin()
         self.picked_tl_label = None
         self.image_queue = queue.Queue()
         try:
@@ -350,21 +337,12 @@ class GamerGui(QMainWindow):
         self.showMaximized()  # fullscreen
 
         self.plane_pub = plane_pub.GroundToPlanePub()
+        self.logger.info("GamerGUI initialized")
 
-    def set_current_bin(self, previous=None):
+    def stage_current_pic(self):
         """
-        Selects the current bin and sets the label to show that it is selected, while also unselecting the previous
-        bin if there was one"""
-
-        if previous:
-            self.bin_labels[previous - 1].setText(f"Bin {previous}")
-        self.logger.info(f"Switched to bin {self.selected_bin}")
-        self.bin_labels[self.selected_bin - 1].setText(f">>Bin {self.selected_bin}<<")
-
-    def save_current_pic_to_bin(self):
-        """
-        Saves current picture in the main area to a bin along with the flight data, also calculates the angle the
-        centroid makes with the center of the frame. Stores this all in a BinLabel() for later retrieval.
+        Saves current picture in the main area to a staging area along with the flight data, also calculates the angle
+        the centroid makes with the center of the frame. Stores this all in a StagingImage() for later retrieval.
         """
         if not self.picked_tl_label:
             self.logger.warning("Can't save because no image is chosen!")
@@ -373,11 +351,16 @@ class GamerGui(QMainWindow):
             self.logger.warning("Can't save because no centroid has been chosen!")
             return
 
-        # 1. get the timestamp to pass through to the BinLabel
+        num_images_staged = self.ui.staging_area.count()
+        if num_images_staged == 2:
+            self.logger.warning("Can't save because image limit of 2 is reached!")
+            return
+
+        # 1. get the timestamp to pass through to the StagingImage
         label: GamerGui.TimelineLabel = self.picked_tl_label
         picked_timestamp = label.timestamp
 
-        # 2. get the angle of the centroid to the center to give to BinLabel
+        # 2. get the angle of the centroid to the center to give to StagingImage
         image_center = (
             label.frame_medium.shape[1] // 2,
             label.frame_medium.shape[0] // 2,
@@ -404,32 +387,30 @@ class GamerGui(QMainWindow):
             + " degrees"
         )
 
-        # 3. get the hex code of the colour of the centroid to give to BinLabel
+        # 3. get the hex code of the colour of the centroid to give to StagingImage
         hsv = get_hex_at_point(label.frame_medium, self.xy[0], self.xy[1])
 
-        # make the bin label, supply it with the timestamp, angle,  and add it to the current bin
-        new_label = self.BinLabel()
+        # make the staging image, supply it with the timestamp, angle, image and add it to the staging area
+        new_label = self.StagingImage()
         new_label.real_init(picked_timestamp, angle, hsv)
         frame_small = cv2.resize(
-            self.image, dsize=(154, 87)
+            self.image, dsize=(382, 216)
         )  # self.image has the centroid drawn on it, label.frame_medium does not
         new_label.setPixmap(cv_image_to_pixmap(frame_small))
-        self.bins[self.selected_bin - 1].addWidget(new_label)
+        self.ui.staging_area.addWidget(new_label)
         self.xy = None  # reset this so future images can't be saved with old centroids
 
-    def send_current_bin(self):
-        """Gets the angle and timestamp of the two images in the current bin, fetches the flight data from Redis
+    def commit_staged_images(self):
+        """Gets the angle and timestamp of the two images in the staging area, fetches the flight data from Redis
         using the timestamp, and then runs the x algorithm and finally publishes to Redis
         """
-        num_widgets_in_selected_bin = self.bins[self.selected_bin - 1].count()
-        if num_widgets_in_selected_bin != 2:
+        if self.ui.staging_area.count() != 2:
             self.logger.info(
-                f"Wrong number of images in bin {self.selected_bin} to run algorithm: "
-                f"{num_widgets_in_selected_bin}"
+                "Wrong number of images in staging area to run the X algorithm"
             )
             return
-        widget1: GamerGui.BinLabel = self.bins[self.selected_bin - 1].itemAt(0).widget()
-        widget2: GamerGui.BinLabel = self.bins[self.selected_bin - 1].itemAt(1).widget()
+        widget1: GamerGui.StagingImage = self.ui.staging_area.itemAt(0).widget()
+        widget2: GamerGui.StagingImage = self.ui.staging_area.itemAt(1).widget()
         angle1, timestamp1 = widget1.angle, widget1.timestamp
         angle2, timestamp2 = widget2.angle, widget2.timestamp
         self.logger.info(
@@ -572,18 +553,18 @@ class GamerGui(QMainWindow):
         self.ui.current_prediction_label.setText(f"Lat, long: {self.chosen_lat_long})")
         self.logger.info(f"Manual lat long set to {self.chosen_lat_long}")
 
-    def delete_last_of_current_bin(self):
-        """Deletes last image of selected bin"""
-        chosen_h_layout = self.bins[self.selected_bin - 1]
-        if chosen_h_layout.count() == 0:
-            self.logger.info("Can't delete from empty bin!")
+    def delete_last_staged_image(self):
+        """Deletes last image of staging area"""
+        n_staged_images = self.ui.staging_area.count()
+        if n_staged_images == 0:
+            self.logger.info("Can't delete from empty staging area!")
             return
-        end_index = chosen_h_layout.count() - 1
-        widget = chosen_h_layout.itemAt(end_index)
+        end_index = n_staged_images.count() - 1
+        widget = self.ui.staging_area.itemAt(end_index)
         widget.widget().setParent(
             None
         )  # if this line isn't here, the image lingers because main window adopts it
-        chosen_h_layout.removeItem(widget)
+        self.ui.staging_area.removeItem(widget)
         # to kill a widget for real you have to set its parent to None too
 
     def read_images_to_buffer(self):
@@ -645,8 +626,8 @@ class GamerGui(QMainWindow):
         if self.frame is None:
             return
 
-        # convert opencv image to rgb, and resize. Medium frame is for display, smaller
-        # frame is for the timeline and bins
+        # convert opencv image to rgb, and resize. Medium frame is for display,
+        # smaller frame is for the timeline and staging area
         frame_medium = cv2.resize(
             self.frame, dsize=(800, 450)
         )  # 960, 540 if you can, but can be too wide
@@ -699,30 +680,26 @@ class GamerGuiKeyPressFilter(QObject):
                     and event.key() == Qt.Key.Key_F
                 ):
                     widget.showNormal()
-            if text in ["1", "2", "3", "4", "5"]:
-                previous = widget.selected_bin
-                widget.selected_bin = int(text)
-                widget.set_current_bin(previous)
             elif text == "s":
-                # save current image to bin
-                widget.save_current_pic_to_bin()
+                # save current image to staging area
+                widget.stage_current_pic()
             elif text == "x":
-                # delete current bin's latest image
-                widget.delete_last_of_current_bin()
+                # delete staging area's latest image
+                widget.delete_last_staged_image()
             elif text == "g":
-                # confirms that a bin looks good, sends prediction to target_prediction topic
-                widget.send_current_bin()
+                # confirms that staging area, sends prediction to target_prediction topic
+                widget.commit_staged_images()
             elif text == "k":
                 widget.use_current_frame_as_prediction()
             elif text == "c":
                 # update UI to tell user if centroid snapping is on or off
                 if widget.centroid_snapping:
                     widget.ui.controls.setText(
-                        "1-5: Bin select   |   S: Save   |   X: delete    |    C: Centroid snap: Off"
+                        "S: Stage  |   X: delete    |    C: Centroid snap: Off"
                     )
                 else:
                     widget.ui.controls.setText(
-                        "1-5: Bin select   |   S: Save   |   X: delete    |    C: Centroid snap: On"
+                        "S: Stage  |   X: delete    |    C: Centroid snap: On"
                     )
                 widget.centroid_snapping = not widget.centroid_snapping
                 widget.logger.info(

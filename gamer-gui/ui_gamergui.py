@@ -3,7 +3,7 @@
 ################################################################################
 ## Form generated from reading UI file 'gamergui.ui'
 ##
-## Created by: Qt User Interface Compiler version 6.3.2
+## Created by: Qt User Interface Compiler version 6.5.2
 ##
 ## WARNING! All changes made in this file will be lost when recompiling UI file!
 ################################################################################
@@ -41,6 +41,7 @@ from PySide6.QtGui import (
     QTransform,
 )
 from PySide6.QtWidgets import (
+    QAbstractScrollArea,
     QApplication,
     QComboBox,
     QFrame,
@@ -55,6 +56,7 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMenuBar,
     QPushButton,
+    QScrollArea,
     QSizePolicy,
     QStatusBar,
     QVBoxLayout,
@@ -66,7 +68,7 @@ class Ui_MainWindow(object):
     def setupUi(self, MainWindow):
         if not MainWindow.objectName():
             MainWindow.setObjectName("MainWindow")
-        MainWindow.resize(1376, 1046)
+        MainWindow.resize(1372, 1037)
         MainWindow.setStyleSheet("background-color: rgb(218, 218, 218);")
         self.grid_layout = QWidget(MainWindow)
         self.grid_layout.setObjectName("grid_layout")
@@ -97,84 +99,35 @@ class Ui_MainWindow(object):
         self.storage_area.setObjectName("storage_area")
         self.controls = QLabel(self.bin_area)
         self.controls.setObjectName("controls")
+        sizePolicy1 = QSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
+        sizePolicy1.setHorizontalStretch(0)
+        sizePolicy1.setVerticalStretch(0)
+        sizePolicy1.setHeightForWidth(self.controls.sizePolicy().hasHeightForWidth())
+        self.controls.setSizePolicy(sizePolicy1)
         self.controls.setAlignment(Qt.AlignCenter)
 
         self.storage_area.addWidget(self.controls)
 
         self.controls2 = QLabel(self.bin_area)
         self.controls2.setObjectName("controls2")
+        sizePolicy1.setHeightForWidth(self.controls2.sizePolicy().hasHeightForWidth())
+        self.controls2.setSizePolicy(sizePolicy1)
         self.controls2.setAlignment(Qt.AlignCenter)
 
         self.storage_area.addWidget(self.controls2)
 
-        self.bin1_label = QLabel(self.bin_area)
-        self.bin1_label.setObjectName("bin1_label")
-        sizePolicy1 = QSizePolicy(QSizePolicy.Preferred, QSizePolicy.Minimum)
-        sizePolicy1.setHorizontalStretch(0)
-        sizePolicy1.setVerticalStretch(0)
-        sizePolicy1.setHeightForWidth(self.bin1_label.sizePolicy().hasHeightForWidth())
-        self.bin1_label.setSizePolicy(sizePolicy1)
-        self.bin1_label.setMaximumSize(QSize(16777215, 20))
-        self.bin1_label.setStyleSheet("")
-        self.bin1_label.setAlignment(Qt.AlignCenter)
+        self.widget = QWidget(self.bin_area)
+        self.widget.setObjectName("widget")
+        self.verticalLayout_3 = QVBoxLayout(self.widget)
+        self.verticalLayout_3.setObjectName("verticalLayout_3")
+        self.staging_area = QVBoxLayout()
+        self.staging_area.setSpacing(6)
+        self.staging_area.setObjectName("staging_area")
+        self.staging_area.setSizeConstraint(QLayout.SetFixedSize)
 
-        self.storage_area.addWidget(self.bin1_label)
+        self.verticalLayout_3.addLayout(self.staging_area)
 
-        self.bin_1_shelf = QHBoxLayout()
-        self.bin_1_shelf.setSpacing(6)
-        self.bin_1_shelf.setObjectName("bin_1_shelf")
-
-        self.storage_area.addLayout(self.bin_1_shelf)
-
-        self.bin2_label = QLabel(self.bin_area)
-        self.bin2_label.setObjectName("bin2_label")
-        sizePolicy1.setHeightForWidth(self.bin2_label.sizePolicy().hasHeightForWidth())
-        self.bin2_label.setSizePolicy(sizePolicy1)
-        self.bin2_label.setMaximumSize(QSize(16777215, 20))
-        self.bin2_label.setStyleSheet("")
-        self.bin2_label.setAlignment(Qt.AlignCenter)
-
-        self.storage_area.addWidget(self.bin2_label)
-
-        self.bin_2_shelf = QHBoxLayout()
-        self.bin_2_shelf.setObjectName("bin_2_shelf")
-
-        self.storage_area.addLayout(self.bin_2_shelf)
-
-        self.bin3_label = QLabel(self.bin_area)
-        self.bin3_label.setObjectName("bin3_label")
-        self.bin3_label.setMaximumSize(QSize(16777215, 20))
-        self.bin3_label.setStyleSheet("")
-        self.bin3_label.setAlignment(Qt.AlignCenter)
-
-        self.storage_area.addWidget(self.bin3_label)
-
-        self.bin_3_shelf = QHBoxLayout()
-        self.bin_3_shelf.setObjectName("bin_3_shelf")
-
-        self.storage_area.addLayout(self.bin_3_shelf)
-
-        self.bin4_label = QLabel(self.bin_area)
-        self.bin4_label.setObjectName("bin4_label")
-        self.bin4_label.setMaximumSize(QSize(16777215, 20))
-        self.bin4_label.setStyleSheet("")
-        self.bin4_label.setAlignment(Qt.AlignCenter)
-
-        self.storage_area.addWidget(self.bin4_label)
-
-        self.bin_4_shelf = QHBoxLayout()
-        self.bin_4_shelf.setObjectName("bin_4_shelf")
-
-        self.storage_area.addLayout(self.bin_4_shelf)
-
-        self.storage_area.setStretch(2, 1)
-        self.storage_area.setStretch(3, 3)
-        self.storage_area.setStretch(4, 1)
-        self.storage_area.setStretch(5, 3)
-        self.storage_area.setStretch(6, 1)
-        self.storage_area.setStretch(7, 3)
-        self.storage_area.setStretch(8, 1)
-        self.storage_area.setStretch(9, 3)
+        self.storage_area.addWidget(self.widget)
 
         self.gridLayout.addWidget(self.bin_area, 0, 0, 2, 1)
 
@@ -245,28 +198,6 @@ class Ui_MainWindow(object):
 
         self.gridLayout.addWidget(self.line_left, 2, 0, 1, 1)
 
-        self.logging_area = QFrame(self.grid_layout)
-        self.logging_area.setObjectName("logging_area")
-        sizePolicy3 = QSizePolicy(
-            QSizePolicy.MinimumExpanding, QSizePolicy.MinimumExpanding
-        )
-        sizePolicy3.setHorizontalStretch(0)
-        sizePolicy3.setVerticalStretch(0)
-        sizePolicy3.setHeightForWidth(
-            self.logging_area.sizePolicy().hasHeightForWidth()
-        )
-        self.logging_area.setSizePolicy(sizePolicy3)
-        self.logging_area.setMinimumSize(QSize(0, 0))
-        self.logging_area.setStyleSheet(
-            "background-color: rgb(252, 252, 252);\n" "border-radius: 10px;"
-        )
-        self.logging_area.setFrameShape(QFrame.StyledPanel)
-        self.logging_area.setFrameShadow(QFrame.Raised)
-        self.verticalLayout = QVBoxLayout(self.logging_area)
-        self.verticalLayout.setObjectName("verticalLayout")
-
-        self.gridLayout.addWidget(self.logging_area, 3, 0, 1, 1)
-
         self.button_area = QVBoxLayout()
         self.button_area.setObjectName("button_area")
         self.capture_image_button = QPushButton(self.grid_layout)
@@ -294,26 +225,26 @@ class Ui_MainWindow(object):
         self.state_set_h_layout.setContentsMargins(-1, 10, -1, 10)
         self.state_select_dropdown = QComboBox(self.grid_layout)
         self.state_select_dropdown.setObjectName("state_select_dropdown")
-        sizePolicy4 = QSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
-        sizePolicy4.setHorizontalStretch(5)
-        sizePolicy4.setVerticalStretch(0)
-        sizePolicy4.setHeightForWidth(
+        sizePolicy3 = QSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
+        sizePolicy3.setHorizontalStretch(5)
+        sizePolicy3.setVerticalStretch(0)
+        sizePolicy3.setHeightForWidth(
             self.state_select_dropdown.sizePolicy().hasHeightForWidth()
         )
-        self.state_select_dropdown.setSizePolicy(sizePolicy4)
+        self.state_select_dropdown.setSizePolicy(sizePolicy3)
         self.state_select_dropdown.setMinimumSize(QSize(0, 36))
 
         self.state_set_h_layout.addWidget(self.state_select_dropdown)
 
         self.set_state_button = QPushButton(self.grid_layout)
         self.set_state_button.setObjectName("set_state_button")
-        sizePolicy5 = QSizePolicy(QSizePolicy.Minimum, QSizePolicy.Minimum)
-        sizePolicy5.setHorizontalStretch(2)
-        sizePolicy5.setVerticalStretch(0)
-        sizePolicy5.setHeightForWidth(
+        sizePolicy4 = QSizePolicy(QSizePolicy.Minimum, QSizePolicy.Minimum)
+        sizePolicy4.setHorizontalStretch(2)
+        sizePolicy4.setVerticalStretch(0)
+        sizePolicy4.setHeightForWidth(
             self.set_state_button.sizePolicy().hasHeightForWidth()
         )
-        self.set_state_button.setSizePolicy(sizePolicy5)
+        self.set_state_button.setSizePolicy(sizePolicy4)
         self.set_state_button.setMinimumSize(QSize(0, 36))
 
         self.state_set_h_layout.addWidget(self.set_state_button)
@@ -354,25 +285,25 @@ class Ui_MainWindow(object):
         self.load_prediction_h_layout.setContentsMargins(-1, 10, -1, 10)
         self.prediction_entry_text = QLineEdit(self.grid_layout)
         self.prediction_entry_text.setObjectName("prediction_entry_text")
-        sizePolicy6 = QSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
-        sizePolicy6.setHorizontalStretch(2)
-        sizePolicy6.setVerticalStretch(0)
-        sizePolicy6.setHeightForWidth(
+        sizePolicy5 = QSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+        sizePolicy5.setHorizontalStretch(2)
+        sizePolicy5.setVerticalStretch(0)
+        sizePolicy5.setHeightForWidth(
             self.prediction_entry_text.sizePolicy().hasHeightForWidth()
         )
-        self.prediction_entry_text.setSizePolicy(sizePolicy6)
+        self.prediction_entry_text.setSizePolicy(sizePolicy5)
 
         self.load_prediction_h_layout.addWidget(self.prediction_entry_text)
 
         self.load_prediction_button = QPushButton(self.grid_layout)
         self.load_prediction_button.setObjectName("load_prediction_button")
-        sizePolicy7 = QSizePolicy(QSizePolicy.Minimum, QSizePolicy.Fixed)
-        sizePolicy7.setHorizontalStretch(9)
-        sizePolicy7.setVerticalStretch(0)
-        sizePolicy7.setHeightForWidth(
+        sizePolicy6 = QSizePolicy(QSizePolicy.Minimum, QSizePolicy.Fixed)
+        sizePolicy6.setHorizontalStretch(9)
+        sizePolicy6.setVerticalStretch(0)
+        sizePolicy6.setHeightForWidth(
             self.load_prediction_button.sizePolicy().hasHeightForWidth()
         )
-        self.load_prediction_button.setSizePolicy(sizePolicy7)
+        self.load_prediction_button.setSizePolicy(sizePolicy6)
         self.load_prediction_button.setMinimumSize(QSize(0, 36))
 
         self.load_prediction_h_layout.addWidget(self.load_prediction_button)
@@ -440,13 +371,13 @@ class Ui_MainWindow(object):
 
         self.send_target_drop_button = QPushButton(self.grid_layout)
         self.send_target_drop_button.setObjectName("send_target_drop_button")
-        sizePolicy8 = QSizePolicy(QSizePolicy.Minimum, QSizePolicy.Expanding)
-        sizePolicy8.setHorizontalStretch(0)
-        sizePolicy8.setVerticalStretch(0)
-        sizePolicy8.setHeightForWidth(
+        sizePolicy7 = QSizePolicy(QSizePolicy.Minimum, QSizePolicy.Expanding)
+        sizePolicy7.setHorizontalStretch(0)
+        sizePolicy7.setVerticalStretch(0)
+        sizePolicy7.setHeightForWidth(
             self.send_target_drop_button.sizePolicy().hasHeightForWidth()
         )
-        self.send_target_drop_button.setSizePolicy(sizePolicy8)
+        self.send_target_drop_button.setSizePolicy(sizePolicy7)
 
         self.button_area.addWidget(self.send_target_drop_button)
 
@@ -459,6 +390,28 @@ class Ui_MainWindow(object):
 
         self.gridLayout.addWidget(self.line_top_right, 1, 3, 1, 1)
 
+        self.logging_scroll_container = QScrollArea(self.grid_layout)
+        self.logging_scroll_container.setObjectName("logging_scroll_container")
+        self.logging_scroll_container.setAutoFillBackground(False)
+        self.logging_scroll_container.setSizeAdjustPolicy(
+            QAbstractScrollArea.AdjustToContents
+        )
+        self.logging_scroll_container.setWidgetResizable(True)
+        self.logging_area_placeholder = QWidget()
+        self.logging_area_placeholder.setObjectName("logging_area_placeholder")
+        self.logging_area_placeholder.setGeometry(QRect(0, 0, 398, 284))
+        sizePolicy8 = QSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        sizePolicy8.setHorizontalStretch(0)
+        sizePolicy8.setVerticalStretch(0)
+        sizePolicy8.setHeightForWidth(
+            self.logging_area_placeholder.sizePolicy().hasHeightForWidth()
+        )
+        self.logging_area_placeholder.setSizePolicy(sizePolicy8)
+        self.logging_area_placeholder.setStyleSheet("background: rgb(255, 255, 255);")
+        self.logging_scroll_container.setWidget(self.logging_area_placeholder)
+
+        self.gridLayout.addWidget(self.logging_scroll_container, 3, 0, 1, 1)
+
         self.gridLayout.setRowStretch(1, 7)
         self.gridLayout.setRowStretch(3, 3)
         self.gridLayout.setColumnStretch(0, 2)
@@ -467,7 +420,7 @@ class Ui_MainWindow(object):
         MainWindow.setCentralWidget(self.grid_layout)
         self.menubar = QMenuBar(MainWindow)
         self.menubar.setObjectName("menubar")
-        self.menubar.setGeometry(QRect(0, 0, 1376, 22))
+        self.menubar.setGeometry(QRect(0, 0, 1372, 22))
         MainWindow.setMenuBar(self.menubar)
         self.statusbar = QStatusBar(MainWindow)
         self.statusbar.setObjectName("statusbar")
@@ -486,21 +439,17 @@ class Ui_MainWindow(object):
         self.controls.setText(
             QCoreApplication.translate(
                 "MainWindow",
-                "1-5: Bin select   |   S: Save   |   X: delete    |    C: Centroid snap: On",
+                " S: Stage  |   X: delete    |    C: Centroid snap: On",
                 None,
             )
         )
         self.controls2.setText(
             QCoreApplication.translate(
                 "MainWindow",
-                "G: Gonfirm current bin  |  K: K, just send current frame's GPS as predict",
+                "G: Gonfirm current bin  |  K: K, send current frame's GPS",
                 None,
             )
         )
-        self.bin1_label.setText(QCoreApplication.translate("MainWindow", "Bin 1", None))
-        self.bin2_label.setText(QCoreApplication.translate("MainWindow", "Bin 2", None))
-        self.bin3_label.setText(QCoreApplication.translate("MainWindow", "Bin 3", None))
-        self.bin4_label.setText(QCoreApplication.translate("MainWindow", "Bin 4", None))
         self.video_area.setText(
             QCoreApplication.translate(
                 "MainWindow", "Pick an image below to start.", None

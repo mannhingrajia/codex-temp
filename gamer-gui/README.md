@@ -15,10 +15,11 @@ This contrasts to our brains, which will operate slower because we're clicking w
 will have much higher certainty because even a toddler could point out the disc on a field of grass.
 
 ## Architecture
-The input of Gamer GUI is images with an ID corresponding to the image. This id can be 
+The input of Gamer GUI is images with an ID corresponding to the image. This id is used to match the image to
+the gps data. This way, we don't have to worry about synchronizing the images with the gps data. The gps data is 
+fetched for the few images that we select by doing binary search using the image id, which is a very fast operation.
 
-The output of Gamer GUI is a gps prediction if it is using pygeodesy directly (to be decided). It might
-also influence plane state, we will see.
+The output of Gamer GUI is GPS predictions for targets.
 
 
 # Some useful patterns for this repo:
@@ -28,29 +29,6 @@ Steps in order to run PySide6 and QT Designer:
  - enter into the terminal: pip install pyside6
  - to run the QT Designer: pyside6-designer. Make a new project or open an existing one e.g. gamergui.ui
  - save whatever window you create into the project file name it is as .ui file
- - use terminal to convert UI file to a PY file: pyside6-uic whatever.ui -o whatever.py
+ - use terminal to convert UI file to a PY file: pyside6-uic gamergui.ui -o ui_gamergui.py
  - now there should be a py file in the project that creates the ui you designed in qt
-```
-
-
-```python
-#to run the fake generator
-from fake_generator import generator
-gen = generator()
-while True: # or event loop
-  data, image = next(gen)
-  # do stuff with data and image
-```
-
-```python
-### measure timestep
-
-from timeit import default_timer as timer
-old_time = timer()
-
-while True:
-  time = timer()
-  print(f"Step time: {time-old_time:.3f}")
-  old_time = time
-  # do a bunch of time intensive stuff, so that old_time becomes old
 ```
