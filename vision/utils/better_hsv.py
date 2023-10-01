@@ -17,7 +17,7 @@ from PyQt5.QtWidgets import (
 )
 import cv2
 import numpy as np
-import os
+from pathlib import Path
 
 
 def generateSolidColorPixmap(w, h, color):
@@ -45,7 +45,7 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super(MainWindow, self).__init__()
         uic.loadUi(
-            os.path.join(os.path.dirname(__file__), "./assets/main_window.ui"), self
+            Path(__file__).resolve().parent / "./assets/main_window.ui", self
         )
 
         self.sliderH = self.findChild(QSlider, "sliderH")
@@ -84,7 +84,7 @@ class MainWindow(QMainWindow):
 
     def loadHsvSpace(self):
         self.imgHsvSpace = cv2.imread(
-            os.path.join(os.path.dirname(__file__), "assets", "hsv_color.png")
+            Path(__file__).resolve().parent / "assets" / "hsv_color.png"
         )
 
     def init_handler(self):

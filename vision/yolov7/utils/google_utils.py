@@ -81,7 +81,7 @@ def gdrive_download(id="", file="tmp.zip"):
     os.system(
         f'curl -c ./cookie -s -L "drive.google.com/uc?export=download&id={id}" > {out}'
     )
-    if os.path.exists("cookie"):  # large file
+    if Path("cookie").exists():  # large file
         s = f'curl -Lb ./cookie "drive.google.com/uc?export=download&confirm={get_token()}&id={id}" -o {file}'
     else:  # small file
         s = f'curl -s -L -o {file} "drive.google.com/uc?export=download&id={id}"'

@@ -11,6 +11,7 @@ import threading
 import json
 import re
 
+from pathlib import Path
 import os
 from PIL import Image
 
@@ -88,7 +89,7 @@ class Icarus:
         Must be called first in program.
         :return: None
         """
-        im = Image.open(os.path.join(os.getcwd(), "assets", "ubcaerologo.png"))
+        im = Image.open(Path(__file__).resolve().parent / "assets" / "ubcaerologo.png")
         menu_items = {
             "Report a bug": "https://gitlab.com/ubcaerodesign/dash/-/issues",
             "About": """

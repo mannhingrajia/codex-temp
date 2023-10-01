@@ -99,7 +99,7 @@ def train(hyp, opt, device, tb_writer=None):
         opt.hyp = hyp  # add hyperparameters
         run_id = (
             torch.load(weights).get("wandb_id")
-            if weights.endswith(".pt") and os.path.isfile(weights)
+            if weights.endswith(".pt") and Path(weights).is_file()
             else None
         )
         wandb_logger = WandbLogger(opt, Path(opt.save_dir).stem, run_id, data_dict)
@@ -880,7 +880,7 @@ if __name__ == "__main__":
         ckpt = (
             opt.resume if isinstance(opt.resume, str) else get_latest_run()
         )  # specified or most recent path
-        assert os.path.isfile(ckpt), "ERROR: --resume checkpoint does not exist"
+        assert Path(ckpt).is_file(), "ERROR: --resume checkpoint does not exist"
         apriori = opt.global_rank, opt.local_rank
         with open(Path(ckpt).parent.parent / "opt.yaml") as f:
             opt = argparse.Namespace(**yaml.load(f, Loader=yaml.SafeLoader))  # replace
