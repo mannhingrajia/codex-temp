@@ -3,6 +3,9 @@ import React, { useState, useEffect } from 'react';
 // this is the react component that you see on your https://localhost:3000/ 
 function App() {
   // this hook is what changes the data on the screen
+
+  const alt_decimals = 1;
+  
   const [airData, setAirData] = useState({
     aircraft_alt: 1000,
     pada_alt: 1000,
@@ -31,8 +34,8 @@ function App() {
         setAirData((prevData) => {
           return {
             ...prevData,
-            aircraft_alt: altData.aircraft_alt,
-            pada_alt: altData.pada_alt,
+            aircraft_alt: altData.aircraft_alt.toFixed(alt_decimals),
+            pada_alt: altData.pada_alt.toFixed(alt_decimals),
             pada_dropped: altData.pada_dropped,
             time: altData.time
           };
