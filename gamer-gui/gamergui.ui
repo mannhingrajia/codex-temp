@@ -6,8 +6,8 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>1376</width>
-    <height>1046</height>
+    <width>1372</width>
+    <height>1037</height>
    </rect>
   </property>
   <property name="windowTitle">
@@ -58,11 +58,17 @@
        <string notr="true">background-color: rgb(252, 252, 252);
 border-radius: 10px;</string>
       </property>
-      <layout class="QVBoxLayout" name="storage_area" stretch="0,0,1,3,1,3,1,3,1,3">
+      <layout class="QVBoxLayout" name="storage_area" stretch="0,0,0">
        <item>
         <widget class="QLabel" name="controls">
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
+           <horstretch>0</horstretch>
+           <verstretch>0</verstretch>
+          </sizepolicy>
+         </property>
          <property name="text">
-          <string>1-5: Bin select   |   S: Save   |   X: delete    |    C: Centroid snap: On</string>
+          <string> S: Stage  |   X: delete    |    C: Centroid snap: On</string>
          </property>
          <property name="alignment">
           <set>Qt::AlignCenter</set>
@@ -71,33 +77,14 @@ border-radius: 10px;</string>
        </item>
        <item>
         <widget class="QLabel" name="controls2">
-         <property name="text">
-          <string>G: Gonfirm current bin  |  K: K, just send current frame's GPS as predict</string>
-         </property>
-         <property name="alignment">
-          <set>Qt::AlignCenter</set>
-         </property>
-        </widget>
-       </item>
-       <item>
-        <widget class="QLabel" name="bin1_label">
          <property name="sizePolicy">
-          <sizepolicy hsizetype="Preferred" vsizetype="Minimum">
+          <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
            <horstretch>0</horstretch>
            <verstretch>0</verstretch>
           </sizepolicy>
          </property>
-         <property name="maximumSize">
-          <size>
-           <width>16777215</width>
-           <height>20</height>
-          </size>
-         </property>
-         <property name="styleSheet">
-          <string notr="true"/>
-         </property>
          <property name="text">
-          <string>Bin 1</string>
+          <string>G: Gonfirm current bin  |  K: K, send current frame's GPS</string>
          </property>
          <property name="alignment">
           <set>Qt::AlignCenter</set>
@@ -105,83 +92,20 @@ border-radius: 10px;</string>
         </widget>
        </item>
        <item>
-        <layout class="QHBoxLayout" name="bin_1_shelf">
-         <property name="spacing">
-          <number>6</number>
-         </property>
-        </layout>
-       </item>
-       <item>
-        <widget class="QLabel" name="bin2_label">
-         <property name="sizePolicy">
-          <sizepolicy hsizetype="Preferred" vsizetype="Minimum">
-           <horstretch>0</horstretch>
-           <verstretch>0</verstretch>
-          </sizepolicy>
-         </property>
-         <property name="maximumSize">
-          <size>
-           <width>16777215</width>
-           <height>20</height>
-          </size>
-         </property>
-         <property name="styleSheet">
-          <string notr="true"/>
-         </property>
-         <property name="text">
-          <string>Bin 2</string>
-         </property>
-         <property name="alignment">
-          <set>Qt::AlignCenter</set>
-         </property>
+        <widget class="QWidget" name="widget" native="true">
+         <layout class="QVBoxLayout" name="verticalLayout_3">
+          <item>
+           <layout class="QVBoxLayout" name="staging_area">
+            <property name="spacing">
+             <number>6</number>
+            </property>
+            <property name="sizeConstraint">
+             <enum>QLayout::SetFixedSize</enum>
+            </property>
+           </layout>
+          </item>
+         </layout>
         </widget>
-       </item>
-       <item>
-        <layout class="QHBoxLayout" name="bin_2_shelf"/>
-       </item>
-       <item>
-        <widget class="QLabel" name="bin3_label">
-         <property name="maximumSize">
-          <size>
-           <width>16777215</width>
-           <height>20</height>
-          </size>
-         </property>
-         <property name="styleSheet">
-          <string notr="true"/>
-         </property>
-         <property name="text">
-          <string>Bin 3</string>
-         </property>
-         <property name="alignment">
-          <set>Qt::AlignCenter</set>
-         </property>
-        </widget>
-       </item>
-       <item>
-        <layout class="QHBoxLayout" name="bin_3_shelf"/>
-       </item>
-       <item>
-        <widget class="QLabel" name="bin4_label">
-         <property name="maximumSize">
-          <size>
-           <width>16777215</width>
-           <height>20</height>
-          </size>
-         </property>
-         <property name="styleSheet">
-          <string notr="true"/>
-         </property>
-         <property name="text">
-          <string>Bin 4</string>
-         </property>
-         <property name="alignment">
-          <set>Qt::AlignCenter</set>
-         </property>
-        </widget>
-       </item>
-       <item>
-        <layout class="QHBoxLayout" name="bin_4_shelf"/>
        </item>
       </layout>
      </widget>
@@ -272,33 +196,6 @@ border-radius: 10px;</string>
       <property name="orientation">
        <enum>Qt::Horizontal</enum>
       </property>
-     </widget>
-    </item>
-    <item row="3" column="0">
-     <widget class="QFrame" name="logging_area">
-      <property name="sizePolicy">
-       <sizepolicy hsizetype="MinimumExpanding" vsizetype="MinimumExpanding">
-        <horstretch>0</horstretch>
-        <verstretch>0</verstretch>
-       </sizepolicy>
-      </property>
-      <property name="minimumSize">
-       <size>
-        <width>0</width>
-        <height>0</height>
-       </size>
-      </property>
-      <property name="styleSheet">
-       <string notr="true">background-color: rgb(252, 252, 252);
-border-radius: 10px;</string>
-      </property>
-      <property name="frameShape">
-       <enum>QFrame::StyledPanel</enum>
-      </property>
-      <property name="frameShadow">
-       <enum>QFrame::Raised</enum>
-      </property>
-      <layout class="QVBoxLayout" name="verticalLayout"/>
      </widget>
     </item>
     <item row="1" column="4" rowspan="2">
@@ -579,6 +476,41 @@ border-radius: 10px;</string>
       </property>
      </widget>
     </item>
+    <item row="3" column="0">
+     <widget class="QScrollArea" name="logging_scroll_container">
+      <property name="autoFillBackground">
+       <bool>false</bool>
+      </property>
+      <property name="styleSheet">
+       <string notr="true">background: rgb(255, 255, 255);</string>
+      </property>
+      <property name="sizeAdjustPolicy">
+       <enum>QAbstractScrollArea::AdjustToContents</enum>
+      </property>
+      <property name="widgetResizable">
+       <bool>true</bool>
+      </property>
+      <widget class="QWidget" name="logging_area_placeholder">
+       <property name="geometry">
+        <rect>
+         <x>0</x>
+         <y>0</y>
+         <width>398</width>
+         <height>284</height>
+        </rect>
+       </property>
+       <property name="sizePolicy">
+        <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+         <horstretch>0</horstretch>
+         <verstretch>0</verstretch>
+        </sizepolicy>
+       </property>
+       <property name="styleSheet">
+        <string notr="true">background: rgb(255, 255, 255);</string>
+       </property>
+      </widget>
+     </widget>
+    </item>
    </layout>
   </widget>
   <widget class="QMenuBar" name="menubar">
@@ -586,7 +518,7 @@ border-radius: 10px;</string>
     <rect>
      <x>0</x>
      <y>0</y>
-     <width>1376</width>
+     <width>1372</width>
      <height>22</height>
     </rect>
    </property>
