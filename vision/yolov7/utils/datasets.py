@@ -73,7 +73,7 @@ for orientation in ExifTags.TAGS.keys():
 
 def get_hash(files):
     # Returns a single hash value of a list of files
-    return sum(os.path.getsize(f) for f in files if os.path.isfile(f))
+    return sum(f.stat().st_size for f in (Path(f) for f in files) if f.is_file())
 
 
 def exif_size(img):
@@ -187,9 +187,9 @@ class LoadImages:  # for inference
         p = str(Path(path).absolute())  # os-agnostic absolute path
         if "*" in p:
             files = sorted(glob.glob(p, recursive=True))  # glob
-        elif os.path.isdir(p):
-            files = sorted(glob.glob(os.path.join(p, "*.*")))  # dir
-        elif os.path.isfile(p):
+        elif Path(p).isdir():
+            files = sorted(glob.glob(Path(p) / "*.*"))  # dir
+        elif Path(p).isfile():
             files = [p]  # files
         else:
             raise Exception(f"ERROR: {p} does not exist")
@@ -331,7 +331,7 @@ class LoadStreams:  # multiple IP or RTSP cameras
         self.img_size = img_size
         self.stride = stride
 
-        if os.path.isfile(sources):
+        if Path(sources).isfile():
             with open(sources, "r") as f:
                 sources = [
                     x.strip() for x in f.read().strip().splitlines() if len(x.strip())
@@ -618,7 +618,7 @@ class LoadImagesAndLabels(Dataset):  # for training/testing
                 ), f"invalid image format {im.format}"
 
                 # verify labels
-                if os.path.isfile(lb_file):
+                if Path(lb_file).isfile():
                     nf += 1  # label found
                     with open(lb_file, "r") as f:
                         l = [x.split() for x in f.read().strip().splitlines()]
@@ -1574,7 +1574,7 @@ class Albumentations:
 
 def create_folder(path="./new"):
     # Create folder
-    if os.path.exists(path):
+    if Path(path).exists():
         shutil.rmtree(path)  # delete output folder
     os.makedirs(path)  # make new output folder
 

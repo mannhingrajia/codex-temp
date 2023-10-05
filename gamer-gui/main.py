@@ -19,6 +19,7 @@ from threading import Thread
 from time import sleep
 import json
 import queue
+from pathlib import Path
 
 # Third-party libraries
 import cv2
@@ -290,11 +291,12 @@ class GamerGui(QMainWindow):
         self.eventFilter = GamerGuiKeyPressFilter(parent=self)
         self.installEventFilter(self.eventFilter)
 
-        if not os.path.exists("logs"):
-            os.mkdir("logs")
-        log_path = os.path.join(
-            "logs", datetime.datetime.now().strftime("%m-%d-%Y, %H_%M_%S") + ".log"
-        )
+        logs_dir = Path("logs")
+        
+        if not logs_dir.exists():
+            logs_dir.mkdir()
+            
+        log_path = logs_dir / (datetime.datetime.now().strftime("%m-%d-%Y, %H_%M_%S") + ".log") 
 
         # initialize logging to log to log file, stdout, and the log area of ui
         logging.basicConfig(

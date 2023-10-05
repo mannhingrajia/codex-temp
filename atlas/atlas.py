@@ -13,6 +13,7 @@ from PIL import Image
 import os
 from collections import deque
 import time
+from pathlib import Path
 
 # dataclasses for the data packets
 from dataclasses import asdict
@@ -163,9 +164,7 @@ class Atlas:
         """
 
         im = Image.open(
-            os.path.join(
-                os.path.dirname(os.path.abspath(__file__)), "assets", "ubcaerologo.png"
-            )
+            Path(__file__).resolve().parent / "assets" / "ubcaerologo.png"
         )
 
         menu_items = {

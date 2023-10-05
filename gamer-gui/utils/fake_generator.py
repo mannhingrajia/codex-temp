@@ -2,8 +2,9 @@ import cv2
 import random
 import os
 import time
+from pathlib import Path
 
-default_vid = os.path.join("data", "flyover.mp4")
+default_vid = str(Path("data") / "flyover.mp4")
 
 
 def generator(vid_cap_device=default_vid):

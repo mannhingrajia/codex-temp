@@ -4,10 +4,10 @@ import matplotlib
 import matplotlib.pyplot as plt
 from random import randint
 import time
-import os.path as path
 import os
 import pickle
 import math
+from pathlib import Path
 
 # import paho.mqtt.client as mqtt
 import redis
@@ -111,12 +111,11 @@ class PredictedLandingZone:
 
 plots = True
 pickle_file_name = "points.pickle"
-pickle_file_path = path.join(
-    path.dirname(path.dirname(path.abspath(__file__))), pickle_file_name
-)
+pickle_file_path = Path(__file__).resolve().parent / pickle_file_name
 print(f"Will save disks to {pickle_file_path}")
-if path.isfile(pickle_file_path):
-    os.remove(pickle_file_path)
+
+if pickle_file_path.is_file():
+    pickle_file_path.unlink()
 
 
 def x_algorithm(x1, y1, theta1, x2, y2, theta2):
