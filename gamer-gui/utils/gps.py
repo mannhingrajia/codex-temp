@@ -1,10 +1,20 @@
+"""
+Helper library that allows us to ensure any gps coordinates we have are in the correct format.
+This is just extra insurance that we never make the wrong assumption about the format of the gps coordinates we're
+working with.
+"""
+
+# constants for the RC field. Change to competition field.
+TOP_LAT = 32.611377
+BOTTOM_LAT = 32.608774
+LEFT_LONG = -97.486525
+RIGHT_LONG = -97.483557
+
+
 def gps_make_sense(lat, long):
     """Check if gps prediction is within the vicinity of the RC field"""
-    TOP_LAT = 32.611377
-    BOTTOM_LAT = 32.608774
-    LEFT_LONG = -97.486525
-    RIGHT_LONG = -97.483557
-    if lat > BOTTOM_LAT and lat < TOP_LAT and long > LEFT_LONG and long < RIGHT_LONG:
+
+    if BOTTOM_LAT < lat < TOP_LAT and LEFT_LONG < long < RIGHT_LONG:
         return True
     return False
 

@@ -1,4 +1,8 @@
-# pip install pygeodesy
+"""
+Old X algorithm method with Pygeodesy calculating the intersection. Found to be unreliable and sensitive to
+noise in bearing. Going to be replaced eventually, but kept for now.
+
+"""
 import pygeodesy.sphericalNvector
 
 

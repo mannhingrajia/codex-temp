@@ -146,40 +146,42 @@ class Ui_MainWindow(object):
 
         self.gridLayout.addWidget(self.line_bottom_right, 2, 3, 1, 1)
 
-        self.tl_frame = QFrame(self.grid_layout)
-        self.tl_frame.setObjectName("tl_frame")
+        self.gallery_frame = QFrame(self.grid_layout)
+        self.gallery_frame.setObjectName("gallery_frame")
         sizePolicy2 = QSizePolicy(QSizePolicy.Minimum, QSizePolicy.Minimum)
         sizePolicy2.setHorizontalStretch(0)
         sizePolicy2.setVerticalStretch(0)
-        sizePolicy2.setHeightForWidth(self.tl_frame.sizePolicy().hasHeightForWidth())
-        self.tl_frame.setSizePolicy(sizePolicy2)
-        self.tl_frame.setStyleSheet(
+        sizePolicy2.setHeightForWidth(
+            self.gallery_frame.sizePolicy().hasHeightForWidth()
+        )
+        self.gallery_frame.setSizePolicy(sizePolicy2)
+        self.gallery_frame.setStyleSheet(
             "background-color: rgb(252, 252, 252);\n" "border-radius: 10px;"
         )
-        self.tl_frame.setFrameShape(QFrame.StyledPanel)
-        self.tl_frame.setFrameShadow(QFrame.Raised)
-        self.gridLayout_2 = QGridLayout(self.tl_frame)
+        self.gallery_frame.setFrameShape(QFrame.StyledPanel)
+        self.gallery_frame.setFrameShadow(QFrame.Raised)
+        self.gridLayout_2 = QGridLayout(self.gallery_frame)
         self.gridLayout_2.setObjectName("gridLayout_2")
-        self.timeline = QListWidget(self.tl_frame)
-        self.timeline.setObjectName("timeline")
-        self.timeline.setStyleSheet(
+        self.gallery = QListWidget(self.gallery_frame)
+        self.gallery.setObjectName("gallery")
+        self.gallery.setStyleSheet(
             "QListWidget::item:selected\n"
             "{\n"
             "    background: rgb(255, 80, 80);\n"
             "}"
         )
-        self.timeline.setFlow(QListView.LeftToRight)
-        self.timeline.setProperty("isWrapping", True)
+        self.gallery.setFlow(QListView.LeftToRight)
+        self.gallery.setProperty("isWrapping", True)
 
-        self.gridLayout_2.addWidget(self.timeline, 0, 0, 1, 1)
+        self.gridLayout_2.addWidget(self.gallery, 0, 0, 1, 1)
 
-        self.gridLayout.addWidget(self.tl_frame, 3, 2, 1, 3)
+        self.gridLayout.addWidget(self.gallery_frame, 3, 2, 1, 3)
 
-        self.video_area = QLabel(self.grid_layout)
-        self.video_area.setObjectName("video_area")
-        self.video_area.setAlignment(Qt.AlignCenter)
+        self.image_area = QLabel(self.grid_layout)
+        self.image_area.setObjectName("image_area")
+        self.image_area.setAlignment(Qt.AlignCenter)
 
-        self.gridLayout.addWidget(self.video_area, 0, 2, 2, 1)
+        self.gridLayout.addWidget(self.image_area, 0, 2, 2, 1)
 
         self.line_bottom = QFrame(self.grid_layout)
         self.line_bottom.setObjectName("line_bottom")
@@ -393,6 +395,7 @@ class Ui_MainWindow(object):
         self.logging_scroll_container = QScrollArea(self.grid_layout)
         self.logging_scroll_container.setObjectName("logging_scroll_container")
         self.logging_scroll_container.setAutoFillBackground(False)
+        self.logging_scroll_container.setStyleSheet("background: rgb(255, 255, 255);")
         self.logging_scroll_container.setSizeAdjustPolicy(
             QAbstractScrollArea.AdjustToContents
         )
@@ -450,7 +453,7 @@ class Ui_MainWindow(object):
                 None,
             )
         )
-        self.video_area.setText(
+        self.image_area.setText(
             QCoreApplication.translate(
                 "MainWindow", "Pick an image below to start.", None
             )

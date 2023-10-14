@@ -128,7 +128,7 @@ border-radius: 10px;</string>
      </widget>
     </item>
     <item row="3" column="2" colspan="3">
-     <widget class="QFrame" name="tl_frame">
+     <widget class="QFrame" name="gallery_frame">
       <property name="sizePolicy">
        <sizepolicy hsizetype="Minimum" vsizetype="Minimum">
         <horstretch>0</horstretch>
@@ -147,7 +147,7 @@ border-radius: 10px;</string>
       </property>
       <layout class="QGridLayout" name="gridLayout_2">
        <item row="0" column="0">
-        <widget class="QListWidget" name="timeline">
+        <widget class="QListWidget" name="gallery">
          <property name="styleSheet">
           <string notr="true">QListWidget::item:selected
 {
@@ -166,7 +166,7 @@ border-radius: 10px;</string>
      </widget>
     </item>
     <item row="0" column="2" rowspan="2">
-     <widget class="QLabel" name="video_area">
+     <widget class="QLabel" name="image_area">
       <property name="text">
        <string>Pick an image below to start.</string>
       </property>

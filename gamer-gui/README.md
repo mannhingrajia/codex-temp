@@ -1,7 +1,7 @@
 # Gamer GUI
 Preliminary design:
 
-![](gamer_gui.png)
+![](assets/gamer-gui-latest.png)
 
 ## Concept
 Gamer GUI is a graphical user interface

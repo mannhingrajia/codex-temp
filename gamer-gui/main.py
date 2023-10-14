@@ -1,14 +1,9 @@
 """
-Steps in order to run PySide6 and QT Designer:
- - remember to create a requirements text file - python 3.9.13
- - enter into the terminal: pip install pyside6
- - to run the QT Designer: pyside6-designer
- - save whatever window you create into the project file name it is as .ui file
- - use terminal to convert UI file to a PY file: pyside6-uic gamergui.ui -o ui_gamergui.py
- - now there should be a py file in the project
+Main file for the Gamer GUI. This is the file that should be run to start the GUI.
+Currently it is a mishmash of plane controls and the actual meat of the GraphX algorithm, allowing the user to
+select the centroid of targets to send to some algorithm.
 """
 # Python built-ins
-import colorsys
 import copy
 import datetime
 import logging
@@ -23,153 +18,33 @@ from pathlib import Path
 
 # Third-party libraries
 import cv2
-import imutils
 import numpy as np
 from PySide6 import QtCore, QtWidgets
 from PySide6.QtCore import QObject, QEvent, Qt
-from PySide6.QtGui import QImage, QPixmap, QPalette, QColor
+from PySide6.QtGui import QPalette, QColor
 from PySide6.QtWidgets import (
     QLabel,
     QMainWindow,
     QApplication,
-    QPlainTextEdit,
     QTextEdit,
-    QFrame,
     QSizePolicy,
 )
 import redis
 
 # local imports
-import triangulation
-from utils.fake_generator import generator, fake_data_gen
+from utils.fake_generator import generator
+from utils import gps, triangulation
+from utils.plane_pub import GroundToPlanePub
+from utils.image_helper import (
+    cv_image_to_pixmap,
+    annotate_centroid,
+    get_centroid,
+    get_hex_at_point,
+    get_hsv_at_point,
+)
+import utils.redis_helper as redis_helper
+
 from ui_gamergui import Ui_MainWindow
-import redis_lib
-import plane_pub
-import canonicalization
-import time
-
-
-def contrasting_hsv_finder(hsv):
-    """
-    Returns a hsv value that has good contrast with the input hsv value
-    """
-    avg_brightness = hsv[2] / 2 + hsv[1] / 2
-    h, s, v = hsv[0], hsv[1], hsv[2]
-    if s < 100:
-        v = 100
-    elif avg_brightness > 127:
-        v = max(0, v - 100)
-    else:
-        v = min(255, v + 100)
-    return h, s, v
-
-
-def get_hex_at_point(image, x, y):
-    """
-    gets the RGB value from the image pixels at the selected coordinates and converts it to hex
-    """
-    colorsB, colorsG, colorsR = image[y, x, 0:3]
-    return "#%02x%02x%02x" % (colorsR, colorsG, colorsB)
-
-
-def hsv_to_rgb(h, s, v):
-    """Converts hsv to rgb"""
-    r, g, b = colorsys.hsv_to_rgb(h / 255, s / 255, v / 255)
-    return r * 255, g * 255, b * 255
-
-
-def get_hsv_at_point(image, x, y):
-    """
-    gets the RGB value from the image pixels at the selected coordinates and converts it to HSV
-    """
-    colorsB, colorsG, colorsR = image[y, x, 0:3]
-    hsv_value = np.uint8([[[colorsB, colorsG, colorsR]]])
-    return cv2.cvtColor(hsv_value, cv2.COLOR_BGR2HSV)
-
-
-def get_centroid(hsv_img, hsv, logger):
-    """
-    Main centroid function that returns the centroid of the object clicked in an image
-    - Used in QMainFrameLabel
-    """
-    maxHSV = np.array([hsv[0][0][0] + 10, 255, 255], np.uint8)
-    minHSV = np.array([hsv[0][0][0] - 10, 0, 200], np.uint8)
-    frame_threshed = cv2.inRange(hsv_img, minHSV, maxHSV)
-    debug = False
-
-    if debug:
-        cv2.imshow("frame_threshed", frame_threshed)
-        cv2.imshow("hsv_img", hsv_img)
-
-    cnts = cv2.findContours(
-        frame_threshed.copy(), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
-    )
-    cnts = imutils.grab_contours(cnts)
-
-    max_float = float("-inf")
-    try:
-        c = cnts[0]
-    except IndexError:
-        logger.error(
-            "No contours found for centroid, so switch to manual mode by pressing 'c'"
-        )
-        return
-    for ct in cnts:
-        if cv2.contourArea(ct) > max_float:
-            max_float = cv2.contourArea(ct)
-            c = ct
-    M = cv2.moments(c)
-    max_float = -1000000000
-    if cv2.contourArea(c) > max_float:
-        # calculate x,y coordinate of center
-        try:
-            cX = int((M["m10"] / M["m00"]) + 0.5)
-            cY = int((M["m01"] / M["m00"]) + 0.5)
-        except ZeroDivisionError:
-            print("ZeroDivisionError: Centroid not found")
-            cX, cY = 0, 0
-        # return the x,y
-        return cX, cY
-
-
-def annotate_centroid(img, xy, hsv, text):
-    # put text and highlight the center
-    hsv_arr = [hsv[0][0][0], hsv[0][0][1], hsv[0][0][2]]
-    # change the color of the centroid to create contrast
-    h, s, v = contrasting_hsv_finder(hsv_arr)
-    r, g, b = hsv_to_rgb(h, s, v)
-    x, y = xy
-    cv2.circle(img, (x, y), 5, (r, g, b), -1)
-    cv2.putText(
-        img, text, (x - 32, y - 15), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 2
-    )
-
-
-def cv_image_to_pixmap(frame):
-    """Putting an image into a QLabel is complicated, so this function does some of it for you"""
-    image = QImage(
-        frame, frame.shape[1], frame.shape[0], frame.strides[0], QImage.Format_RGB888
-    )
-    return QPixmap.fromImage(image)
-
-
-class QPlainTextEditLogger(logging.Handler):
-    """Class that makes the Python logging module also log to the text edit box."""
-
-    def __init__(self, parent):
-        super().__init__()
-        self.widget = QTextEdit()
-        self.widget.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
-        self.widget.setStyleSheet("background-color: white;")
-        parent.setWidget(self.widget)
-        self.widget.setReadOnly(True)
-
-    def emit(self, record):
-        msg = self.format(record)
-        self.widget.append(msg)
-
-    def write(self, m):
-        pass
 
 
 class GamerGui(QMainWindow):
@@ -182,33 +57,207 @@ class GamerGui(QMainWindow):
     image = None
     xy = None
     angle = None
+    timestamp = None
+    frame = None
+    static_lat = 42
+    static_long = -42
+    chosen_lat_long = None
+    predictions_sent_count = 0
+    center_predictions_sent_count = 0
+    centroid_snapping = True
 
-    class TimelineLabel(QLabel):
+    def __init__(self, parent=None):
+        """Initialize Gamer GUI."""
+        super(GamerGui, self).__init__(parent=parent)
+
+        self.fake_data = False  # controls if we're listening to mercury or just using fake data from a generator
+        if self.fake_data:
+            self.generator = generator()
+        self.ui = Ui_MainWindow()
+        self.ui.setupUi(self)
+        self.statusBar().hide()
+
+        self.logger = self.setup_logging()
+
+        # react to mouse clicks on the main area
+        self.ui.image_area.setMouseTracking(True)
+        self.ui.image_area.mousePressEvent = self.big_picture_click_event
+
+        self.images_signal.connect(self.update_gallery)
+
+        # set on-click events for gallery images and buttons
+        self.ui.gallery.itemClicked.connect(self.gallery_clicked)
+
+        # plane control buttons
+        self.ui.capture_image_button.clicked.connect(self.plane_capture_image)
+        self.ui.state_select_dropdown.addItems(["", "STOP", "IDLE", "COLLECT"])
+        self.ui.set_state_button.clicked.connect(self.plane_set_state)
+        self.ui.load_static_button.clicked.connect(self.load_static_lat_long)
+        self.ui.load_prediction_button.clicked.connect(self.load_prediction_lat_long)
+        # review near comp based on what our arming behaviour is
+        # self.ui.send_target_drop_button.clicked.connect(self.plane_send_target_drop)
+        self.ui.send_target_drop_button.clicked.connect(
+            self.force_drop
+        )  # we are not arming at comp, just force drop
+        self.ui.manual_load_button.clicked.connect(self.manual_load_lat_long)
+        self.ui.force_drop_button.clicked.connect(self.force_drop)
+
+        # key press reaction setup
+        self.eventFilter = GamerGuiKeyPressFilter(parent=self)
+        self.installEventFilter(self.eventFilter)
+
+        self.picked_tl_label = None
+        self.image_queue = queue.Queue()
+        try:
+            self.redis = redis_helper.GGuiRedis(
+                host="127.0.0.1",
+                port=6379,
+                decode_responses=True,
+                socket_keepalive=True,
+            )
+            self.listener = self.redis.pubsub()
+            self.listener.subscribe("image")
+        except redis.exceptions.ConnectionError:
+            self.logger.error("Could not connect to redis. Is it running?")
+            sys.exit(1)
+
+        # read images from redis and put them in threadsafe queue
+        img_read_thread = Thread(target=self.read_images_to_buffer, daemon=True)
+        img_read_thread.start()
+
+        # take them out at a slower rate and put them in the gallery
+        gallery_filling_thread = Thread(
+            target=self.read_images_from_buffer, daemon=True
+        )
+        gallery_filling_thread.start()
+        self.showFullScreen()  # fullscreen
+        self.showMaximized()  # fullscreen
+
+        self.plane_pub = GroundToPlanePub()
+        self.logger.info("GamerGUI initialized")
+
+    def setup_logging(self):
+        """Set up logger to log to a file, the logging area of the UI, and stdout."""
+        logs_dir = Path("logs")
+
+        if not logs_dir.exists():
+            logs_dir.mkdir()
+
+        log_path = logs_dir / (datetime.datetime.now().strftime("%m-%d-%Y, %H_%M_%S") + ".log")
+
+        # initialize logging to log to log file, stdout, and the log area of ui
+        logging.basicConfig(
+            level=logging.INFO,
+            format="%(asctime)s [%(levelname)s] %(message)s",
+            handlers=[
+                logging.FileHandler(log_path),
+                logging.StreamHandler(),
+                QPlainTextEditLogger(self.ui.logging_scroll_container),
+            ],
+        )
+        return logging.getLogger()
+
+    # the principal functions below are laid out somewhat in the order in which images go through Gamer GUI
+    def read_images_to_buffer(self):
         """
-        Label object that gets put into the timeline at the bottom. Has the timestmap, and the image in two sizes
+        Function running in separate thread that fetches images to put in a queue.
+        Can either use fake data or real data from redis pubsub.
         """
+        if self.fake_data:
+            # fake data from generator
+            while True:
+                timestamp, frame = next(self.generator, (None, None))
+                self.image_queue.put((timestamp, frame))
+                sleep(0.05)
+        else:
+            # real data from redis
+            while True:
+                try:
+                    for message in self.listener.listen():
+                        if message.get("data") == 1:
+                            print("Skipped starter messages from redis pubsub")
+                            continue
+                        image_dict = json.loads(message.get("data"))
+                        image = np.asarray(image_dict.get("image"), dtype="uint8")
+                        frame = cv2.imdecode(image, -1)
+                        timestamp = image_dict.get("time")
+                        self.image_queue.put((timestamp, frame))
+                        # print("Received image from Redis")
+                except Exception as e:
+                    # redis crashed, reopen it
+                    self.logger.error(f"Redis crashed, reopening it: {e}")
+                    import time
 
-        def __init___(self):
-            super(QLabel).__init__()
-            self.timestamp, self.frame_medium, self.frame_small = None, None, None
+                    time.sleep(2)
+                    self.redis = redis_helper.GGuiRedis(
+                        host="127.0.0.1",
+                        port=6379,
+                        decode_responses=True,
+                        socket_keepalive=True,
+                    )
+                    self.listener = self.redis.pubsub()
+                    self.listener.subscribe("image")
 
-        # idk what proper practice is, but I had to do this for some reason
-        def real_init(self, timestamp, frame_medium, frame_small):
+    def read_images_from_buffer(self):
+        """
+        Function constantly reading images from the queue in a thread, storing them in variable and triggering the
+        signal that updates the gallery.
+        """
+        while True:
+            try:
+                timestamp, frame = self.image_queue.get(block=False)
+            except Exception:
+                # queue is empty, but this happens a lot so don't log anything otherwise segfault
+                continue
             self.timestamp = timestamp
-            self.frame_medium = frame_medium
-            self.frame_small = frame_small
+            self.frame = frame
+            self.images_signal.emit()
+            sleep(0.1)  # 0.2 good too
 
-    class StagingImage(QLabel):
-        """Label used once we save something to the staging area. Has the required things to calculate the x algorithm result"""
+    @QtCore.Slot()
+    def update_gallery(self):
+        """
+        Called when image signal is fired. Gets the next image and data and adds it to the gallery in a GalleryImage
+        """
 
-        def __init___(self):
-            super(QLabel).__init__()
-            self.timestamp, self.angle, self.colour = None, None, None
+        if self.frame is None:
+            return
 
-        def real_init(self, timestamp, angle, colour):
-            self.timestamp: int = timestamp
-            self.angle: float = angle
-            self.colour: str = colour
+        # convert opencv image to rgb, and resize. Medium frame is for display,
+        # smaller frame is for the gallery and staging area
+        frame_medium = cv2.resize(
+            self.frame, dsize=(800, 450)
+        )  # 960, 540 if you can, but can be too wide
+        frame_medium = cv2.cvtColor(frame_medium, cv2.COLOR_BGR2RGB)
+        frame_small = cv2.resize(frame_medium, dsize=(192, 108))  # 128,72
+
+        # instantiate custom widget to store data, frame, and Qlabel
+        new_label = GalleryImage(self.timestamp, frame_medium, frame_small)
+
+        # the way to show an image is to make a QImage, convert to a pixmap, first and then set the label pixmap to it
+        image = cv_image_to_pixmap(frame_small)
+        new_label.setPixmap(image)
+        new_label.setMargin(5)
+
+        # now that we have the new_label, put it into the gallery
+        # to do this you make a QListWidgetItem, insert it into the gallery,
+        # and then set its widget to the new_label
+        list_widget_item = QtWidgets.QListWidgetItem()
+        list_widget_item.setSizeHint(new_label.sizeHint())
+        self.ui.gallery.insertItem(0, list_widget_item)
+        self.ui.gallery.setItemWidget(list_widget_item, new_label)
+
+    def gallery_clicked(self, item: QtWidgets.QListWidgetItem):
+        """When a gallery image is clicked, show the image in the main image area"""
+        label: GalleryImage = self.ui.gallery.itemWidget(item)
+
+        # tell other functions that we've picked this label
+        self.picked_tl_label: GalleryImage = label
+
+        # set the image area to the image in the label
+        frame = label.frame_medium
+        image = cv_image_to_pixmap(frame)
+        self.ui.image_area.setPixmap(image)
 
     def big_picture_click_event(self, event):
         """
@@ -219,8 +268,8 @@ class GamerGui(QMainWindow):
             return
         image = self.picked_tl_label.frame_medium
 
-        # the image might not be filling the viewport, so compensate by doing some math
-        viewport_size = self.ui.video_area.size()
+        # the image might not be filling the image_area, so compensate by doing some math
+        viewport_size = self.ui.image_area.size()
         image_size = image.shape
         x_offset = (viewport_size.width() - image_size[1]) // 2
         y_offset = (viewport_size.height() - image_size[0]) // 2
@@ -236,110 +285,8 @@ class GamerGui(QMainWindow):
         else:
             self.xy = x, y
             annotate_centroid(temp_img, self.xy, hsv, "clicked")
-        self.ui.video_area.setPixmap(cv_image_to_pixmap(temp_img))
+        self.ui.image_area.setPixmap(cv_image_to_pixmap(temp_img))
         self.image = copy.deepcopy(temp_img)
-
-    def __init__(self, parent=None):
-        super(GamerGui, self).__init__(parent=parent)
-        self.static_lat = 42
-        self.static_long = -42
-        self.timestamp = None
-        self.frame = None
-
-        self.fake_data = False  # controls if we're listening to mercury or just using fake data from gamer gui repo
-        self.ui = Ui_MainWindow()
-        self.ui.setupUi(self)
-        self.statusBar().hide()
-
-        self.ui.video_area.setMouseTracking(True)
-        self.ui.video_area.mousePressEvent = self.big_picture_click_event
-
-        self.generator = generator()
-
-        self.images_signal.connect(self.update_timeline)
-
-        self.predictions_sent_count = 0
-        self.center_predictions_sent_count = 0
-
-        self.chosen_lat_long = None
-
-        self.ui.state_select_dropdown.addItems(
-            ["", "STOP", "PREFLIGHT", "IDLE", "COLLECT"]
-        )
-
-        # set onclicks for timeline images and buttons
-        self.ui.timeline.itemClicked.connect(self.timeline_clicked)
-
-        self.ui.capture_image_button.clicked.connect(self.plane_capture_image)
-
-        self.ui.set_state_button.clicked.connect(self.plane_set_state)
-
-        self.ui.load_static_button.clicked.connect(self.load_static_lat_long)
-
-        self.ui.load_prediction_button.clicked.connect(self.load_prediction_lat_long)
-
-        # self.ui.send_target_drop_button.clicked.connect(self.plane_send_target_drop)
-        self.ui.send_target_drop_button.clicked.connect(
-            self.force_drop
-        )  # we are not arming at comp, just force drop
-
-        self.ui.manual_load_button.clicked.connect(self.manual_load_lat_long)
-
-        self.ui.force_drop_button.clicked.connect(self.force_drop)
-
-        # key press reaction setup
-        self.eventFilter = GamerGuiKeyPressFilter(parent=self)
-        self.installEventFilter(self.eventFilter)
-
-        logs_dir = Path("logs")
-        
-        if not logs_dir.exists():
-            logs_dir.mkdir()
-            
-        log_path = logs_dir / (datetime.datetime.now().strftime("%m-%d-%Y, %H_%M_%S") + ".log") 
-
-        # initialize logging to log to log file, stdout, and the log area of ui
-        logging.basicConfig(
-            level=logging.INFO,
-            format="%(asctime)s [%(levelname)s] %(message)s",
-            handlers=[
-                logging.FileHandler(log_path),
-                logging.StreamHandler(),
-                QPlainTextEditLogger(self.ui.logging_scroll_container),
-            ],
-        )
-        self.logger = logging.getLogger()
-
-        self.picked_tl_label = None
-        self.image_queue = queue.Queue()
-        try:
-            self.redis = redis_lib.GGuiRedis(
-                host="127.0.0.1",
-                port=6379,
-                decode_responses=True,
-                socket_keepalive=True,
-            )
-            self.listener = self.redis.pubsub()
-            self.listener.subscribe("image")
-        except redis.exceptions.ConnectionError:
-            self.logger.error("Could not connect to redis. Is it running?")
-            sys.exit(1)
-        self.centroid_snapping = True
-
-        # read images from redis and put them in threadsafe queue
-        img_read_thread = Thread(target=self.read_images_to_buffer, daemon=True)
-        img_read_thread.start()
-
-        # take them out at a slower rate and put them in the timeline
-        timeline_filling_thread = Thread(
-            target=self.read_images_from_buffer, daemon=True
-        )
-        timeline_filling_thread.start()
-        self.showFullScreen()  # fullscreen
-        self.showMaximized()  # fullscreen
-
-        self.plane_pub = plane_pub.GroundToPlanePub()
-        self.logger.info("GamerGUI initialized")
 
     def stage_current_pic(self):
         """
@@ -359,7 +306,7 @@ class GamerGui(QMainWindow):
             return
 
         # 1. get the timestamp to pass through to the StagingImage
-        label: GamerGui.TimelineLabel = self.picked_tl_label
+        label: GalleryImage = self.picked_tl_label
         picked_timestamp = label.timestamp
 
         # 2. get the angle of the centroid to the center to give to StagingImage
@@ -367,34 +314,22 @@ class GamerGui(QMainWindow):
             label.frame_medium.shape[1] // 2,
             label.frame_medium.shape[0] // 2,
         )
-        image_width_height = (
-            label.frame_medium.shape[1],
-            label.frame_medium.shape[0],
-        )  # inelegant but who cares
-        grid_converted_y = image_width_height[1] - self.xy[1]
+        # numpy arrays have lower numbers at the top in the y direction, we have to convert to cartesian coords
+        image_height = label.frame_medium.shape[0]
+        grid_converted_y = image_height - self.xy[1]
         grid_converted_x = self.xy[0]
-        self.logger.info(
-            f"Centroid: {self.xy}, image center: {image_center}, grid converted: {grid_converted_x}, {grid_converted_y}"
-        )
         ydiff = grid_converted_y - image_center[1]
         xdiff = grid_converted_x - image_center[0]
         angle = degrees(atan2(ydiff, xdiff))
         self.logger.info(
-            "ydiff: "
-            + str(ydiff)
-            + ", xdiff: "
-            + str(xdiff)
-            + ", angle: "
-            + str(angle)
-            + " degrees"
+            f"Centroid: ({grid_converted_x}, {grid_converted_y}),  image center: {image_center}, angle: {angle}"
         )
 
         # 3. get the hex code of the colour of the centroid to give to StagingImage
-        hsv = get_hex_at_point(label.frame_medium, self.xy[0], self.xy[1])
+        hsv = get_hex_at_point(label.frame_medium, *self.xy)
 
         # make the staging image, supply it with the timestamp, angle, image and add it to the staging area
-        new_label = self.StagingImage()
-        new_label.real_init(picked_timestamp, angle, hsv)
+        new_label = StagingImage(picked_timestamp, angle, hsv)
         frame_small = cv2.resize(
             self.image, dsize=(382, 216)
         )  # self.image has the centroid drawn on it, label.frame_medium does not
@@ -402,17 +337,35 @@ class GamerGui(QMainWindow):
         self.ui.staging_area.addWidget(new_label)
         self.xy = None  # reset this so future images can't be saved with old centroids
 
+    def delete_last_staged_image(self):
+        """
+        Deletes last image of staging area. Might be broken currently. Should replace with selecting images to delete
+        """
+        n_staged_images = self.ui.staging_area.count()
+        if n_staged_images == 0:
+            self.logger.info("Can't delete from empty staging area!")
+            return
+        end_index = n_staged_images - 1
+        widget = self.ui.staging_area.itemAt(end_index)
+        widget.widget().setParent(
+            None
+        )  # if this line isn't here, the image lingers because main window adopts it
+        self.ui.staging_area.removeItem(widget)
+        # to kill a widget for real you have to set its parent to None too
+
     def commit_staged_images(self):
-        """Gets the angle and timestamp of the two images in the staging area, fetches the flight data from Redis
-        using the timestamp, and then runs the x algorithm and finally publishes to Redis
+        """
+        Gets the angle and timestamp of the two images in the staging area, fetches the flight data from Redis
+        using the timestamp, and then runs the x algorithm and finally publishes to Redis. Should be replaced when
+        GraphX is done.
         """
         if self.ui.staging_area.count() != 2:
             self.logger.info(
                 "Wrong number of images in staging area to run the X algorithm"
             )
             return
-        widget1: GamerGui.StagingImage = self.ui.staging_area.itemAt(0).widget()
-        widget2: GamerGui.StagingImage = self.ui.staging_area.itemAt(1).widget()
+        widget1: StagingImage = self.ui.staging_area.itemAt(0).widget()
+        widget2: StagingImage = self.ui.staging_area.itemAt(1).widget()
         angle1, timestamp1 = widget1.angle, widget1.timestamp
         angle2, timestamp2 = widget2.angle, widget2.timestamp
         self.logger.info(
@@ -438,10 +391,10 @@ class GamerGui(QMainWindow):
         self.logger.info(f"Intersect: {intersect}")
         lat = intersect.lat
         long = intersect.lon
-        if not canonicalization.gps_make_sense(lat, long):
+        if not gps.gps_make_sense(lat, long):
             self.logger.warning(f"Intersect {intersect} is not sensible!")
         target_name = f"g{self.predictions_sent_count}"
-        lat, long = canonicalization.lat_long_to_degrees_e7(lat, long)
+        lat, long = gps.lat_long_to_degrees_e7(lat, long)
         prediction_dict = {
             "lat": lat,
             "long": long,
@@ -459,6 +412,10 @@ class GamerGui(QMainWindow):
         self.plane_pub.force_drop()
 
     def use_current_frame_as_prediction(self):
+        """
+        Alternate method, just find an image where a target is close to center of frame and send its coordinates
+        to the plane.
+        """
         tl_label = self.picked_tl_label
         if not tl_label:
             self.logger.warning("No image is chosen!")
@@ -479,10 +436,12 @@ class GamerGui(QMainWindow):
         self.center_predictions_sent_count += 1
 
     def plane_capture_image(self):
+        """Ask plane to capture a single image for testing the connection."""
         self.logger.info("Requesting single image capture")
         self.plane_pub.capture()
 
     def plane_set_state(self):
+        """Set the state of the plane, if valid."""
         state_requested = self.ui.state_select_dropdown.currentText()
         if state_requested is None or state_requested == "":
             self.logger.info("Invalid state requested!")
@@ -491,37 +450,40 @@ class GamerGui(QMainWindow):
         self.plane_pub.set_state(state_requested)
 
     def load_static_lat_long(self):
+        """Load the static lat long, for the static target flight rounds."""
         self.logger.info("Loading static lat long")
-        lat, long = canonicalization.lat_long_to_degrees_e7(
-            self.static_lat, self.static_long
-        )
+        lat, long = gps.lat_long_to_degrees_e7(self.static_lat, self.static_long)
         self.chosen_lat_long = (lat, long)
         self.ui.current_prediction_label.setText(f"Lat, long: {self.chosen_lat_long})")
         self.logger.info(f"Static lat long set to {self.chosen_lat_long}")
 
     def load_prediction_lat_long(self):
+        """Load a prediction from the redis database, for the dynamic target flight rounds."""
         prediction_key = self.ui.prediction_entry_text.text()
         # v for vision, g for ggui, k for k just choose this frame, h for hardcoded grid
         if (
             prediction_key is None
             or prediction_key == ""
-            or prediction_key[0] not in ["v", "g", "k", "h"]
+            or prediction_key[0] not in ["v", "g", "k", "h"]  # TODO review these
         ):
             self.logger.info("Invalid prediction key!")
             return
         lat, long = self.redis.get_prediction_lat_long_from_redis(prediction_key)
-        lat_deg, long_deg = canonicalization.lat_long_to_degrees_not_e7(lat, long)
-        if not canonicalization.gps_make_sense(lat_deg, long_deg):
+        lat_deg, long_deg = gps.lat_long_to_degrees_not_e7(lat, long)
+        if not gps.gps_make_sense(lat_deg, long_deg):
             self.logger.warning(
-                f"prediciton lat long don't make sense: {lat_deg}, {long_deg}"
+                f"prediction lat long don't make sense: {lat_deg}, {long_deg}"
             )
             # return
-        lat, long = canonicalization.lat_long_to_degrees_e7(lat, long)
+        lat, long = gps.lat_long_to_degrees_e7(lat, long)
         self.chosen_lat_long = (lat, long)
         self.ui.current_prediction_label.setText(f"Lat, long: {self.chosen_lat_long})")
         self.logger.info(f"Prediction lat long set to {self.chosen_lat_long}")
 
     def plane_send_target_drop(self):
+        """
+        Sends plane drop coordinates. Possibly arms the plane, possibly drops it right away, should decide later.
+        """
         if self.chosen_lat_long is None:
             self.logger.info("No lat long chosen, can't send!")
             return
@@ -529,6 +491,9 @@ class GamerGui(QMainWindow):
         self.plane_pub.set_target(self.chosen_lat_long[0], self.chosen_lat_long[1])
 
     def manual_load_lat_long(self):
+        """
+        Manually typing in lat and long in an emergency.
+        """
         lat = self.ui.lat_line_edit.text()
         long = self.ui.long_line_edit.text()
         if (
@@ -547,127 +512,18 @@ class GamerGui(QMainWindow):
         except ValueError:
             self.logger.info("Can't convert lat long to float!")
             return
-        if not canonicalization.gps_make_sense(lat, long):
+        if not gps.gps_make_sense(lat, long):
             self.logger.warning(f"Manual lat long don't make sense: {lat}, {long}")
             # return
-        lat, long = canonicalization.lat_long_to_degrees_e7(lat, long)
+        lat, long = gps.lat_long_to_degrees_e7(lat, long)
         self.chosen_lat_long = (lat, long)
         self.ui.current_prediction_label.setText(f"Lat, long: {self.chosen_lat_long})")
         self.logger.info(f"Manual lat long set to {self.chosen_lat_long}")
 
-    def delete_last_staged_image(self):
-        """Deletes last image of staging area"""
-        n_staged_images = self.ui.staging_area.count()
-        if n_staged_images == 0:
-            self.logger.info("Can't delete from empty staging area!")
-            return
-        end_index = n_staged_images.count() - 1
-        widget = self.ui.staging_area.itemAt(end_index)
-        widget.widget().setParent(
-            None
-        )  # if this line isn't here, the image lingers because main window adopts it
-        self.ui.staging_area.removeItem(widget)
-        # to kill a widget for real you have to set its parent to None too
 
-    def read_images_to_buffer(self):
-        """
-        Thing running in separate thread that updates the current image and data and emits images signal to update timeline.
-        Can either use fake data or real data from redis pubsub
-        """
-        if self.fake_data:
-            while True:
-                timestamp, frame = next(self.generator, (None, None))
-                self.image_queue.put((timestamp, frame))
-                sleep(0.05)
-        else:
-            # real data from redis
-            while True:
-                try:
-                    for message in self.listener.listen():
-                        if message.get("data") == 1:
-                            print("Skipped starter messages from redis pubsub")
-                            continue
-                        image_dict = json.loads(message.get("data"))
-                        image = np.asarray(image_dict.get("image"), dtype="uint8")
-                        frame = cv2.imdecode(image, -1)
-                        timestamp = image_dict.get("time")
-                        self.image_queue.put((timestamp, frame))
-                        # print("Received image from Redis")
-                except Exception as e:
-                    # redis crashed, reopen it
-                    self.logger.info(f"Redis crashed, reopening it.")
-                    import time
-
-                    time.sleep(2)
-                    self.redis = redis_lib.GGuiRedis(
-                        host="127.0.0.1",
-                        port=6379,
-                        decode_responses=True,
-                        socket_keepalive=True,
-                    )
-                    self.listener = self.redis.pubsub()
-                    self.listener.subscribe("image")
-
-    def read_images_from_buffer(self):
-        while True:
-            try:
-                timestamp, frame = self.image_queue.get(block=False)
-            except:
-                continue
-            self.timestamp = timestamp
-            self.frame = frame
-            self.images_signal.emit()
-            sleep(0.1)  # 0.2 good too
-
-    @QtCore.Slot()
-    def update_timeline(self):
-        """
-        Called when image signal is fired. Gets the next image and data and adds it to the timeline in a TimelineLabel
-        """
-
-        if self.frame is None:
-            return
-
-        # convert opencv image to rgb, and resize. Medium frame is for display,
-        # smaller frame is for the timeline and staging area
-        frame_medium = cv2.resize(
-            self.frame, dsize=(800, 450)
-        )  # 960, 540 if you can, but can be too wide
-        frame_medium = cv2.cvtColor(frame_medium, cv2.COLOR_BGR2RGB)
-        frame_small = cv2.resize(frame_medium, dsize=(192, 108))  # 128,72
-
-        # instantiate custom widget to store data, frame, and Qlabel
-        new_label = self.TimelineLabel()
-        new_label.real_init(self.timestamp, frame_medium, frame_small)
-
-        # the way to show an image is to make a QImage, convert to a pixmap, first and then set the label pixmap to it
-        image = cv_image_to_pixmap(frame_small)
-        new_label.setPixmap(image)
-        new_label.setMargin(5)
-
-        # now that we have the new_label, put it into the timeline
-        # to do this you make a QListWidgetItem, insert it into the timeline,
-        # and then set its widget to the new_label
-        list_widget_item = QtWidgets.QListWidgetItem()
-        list_widget_item.setSizeHint(new_label.sizeHint())
-        self.ui.timeline.insertItem(0, list_widget_item)
-        self.ui.timeline.setItemWidget(list_widget_item, new_label)
-
-    def timeline_clicked(self, item: QtWidgets.QListWidgetItem):
-        """When a timeline item is clicked, show the image in the video area"""
-        label: GamerGui.TimelineLabel = self.ui.timeline.itemWidget(item)
-
-        # tell other functions that we've picked this label
-        self.picked_tl_label: GamerGui.TimelineLabel = label
-
-        # set the video area to the image in the label
-        frame = label.frame_medium
-        image = cv_image_to_pixmap(frame)
-        self.ui.video_area.setPixmap(image)
-
-
+# A few helpers
 class GamerGuiKeyPressFilter(QObject):
-    """Responds to keypresses across the whole app."""
+    """Responds to keyboard input across the whole app. Couldn't find a way to put this in the class fsr."""
 
     def eventFilter(self, widget: GamerGui, event):
         if event.type() == QEvent.ShortcutOverride:
@@ -680,13 +536,11 @@ class GamerGuiKeyPressFilter(QObject):
                 if (
                     event.modifiers() == Qt.ControlModifier
                     and event.key() == Qt.Key.Key_F
-                ):
+                ):  # exit fullscreen
                     widget.showNormal()
             elif text == "s":
-                # save current image to staging area
                 widget.stage_current_pic()
             elif text == "x":
-                # delete staging area's latest image
                 widget.delete_last_staged_image()
             elif text == "g":
                 # confirms that staging area, sends prediction to target_prediction topic
@@ -717,6 +571,51 @@ def set_text_colour(app: QApplication, colour: str):
     palette.setColor(QPalette.ButtonText, text_color)
     palette.setColor(QPalette.WindowText, text_color)
     app.setPalette(palette)
+
+
+class QPlainTextEditLogger(logging.Handler):
+    """Class that makes the Python logging module also log to the text edit box."""
+
+    def __init__(self, parent):
+        super().__init__()
+        self.widget = QTextEdit()
+        self.widget.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        self.widget.setStyleSheet("background-color: white;")
+        parent.setWidget(self.widget)
+        self.widget.setReadOnly(True)
+
+    def emit(self, record):
+        msg = self.format(record)
+        self.widget.append(msg)
+
+    def write(self, m):
+        pass
+
+
+class GalleryImage(QLabel):
+    """
+    Label object that gets put into the gallery at the bottom. Has the timestmap, and the image in two sizes
+    """
+
+    def __init__(self, timestamp, frame_medium, frame_small):
+        super().__init__()
+        self.timestamp = timestamp
+        self.frame_medium = frame_medium
+        self.frame_small = frame_small
+
+
+class StagingImage(QLabel):
+    """
+    Label used once we save something to the staging area.
+
+    Should store the required information to pass to the x algorithm. This requirement may change.
+    """
+
+    def __init__(self, timestamp, angle, colour):
+        super().__init__()
+        self.timestamp = timestamp
+        self.angle = angle
+        self.colour = colour
 
 
 if __name__ == "__main__":

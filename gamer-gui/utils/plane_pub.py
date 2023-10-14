@@ -1,11 +1,11 @@
 # class to create zmq connection with the plane, allowing us to send commands and change the plane's state
+import os
 
 import zmq
-import json
 from dotenv import load_dotenv
 
 load_dotenv()
-import os
+
 
 use_server = os.environ["use_server"].lower() == "true"
 ground_pub_port = 5558 if use_server else 5556
