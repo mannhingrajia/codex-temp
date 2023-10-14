@@ -1,10 +1,10 @@
 .idea/
 */__pycache__/*
 venv/
-flight_data/**/*.jpg
-flight_data/**/*.mp4
-flight_data/*
-flight_logs/*.log
+logging/**/*.jpg
+logging/**/*.mp4
+logging/*
+logging/*.log
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

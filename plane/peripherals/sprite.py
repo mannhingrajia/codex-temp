@@ -1,4 +1,5 @@
 from pymavlink import mavutil
+import logging
 
 
 class Pada:
@@ -7,7 +8,7 @@ class Pada:
         # Wirelessly connect to PADA and wait for heartbeat
         self.pada_connection = mavutil.mavlink_connection("udpin:0.0.0.0:14551")
         self.pada_connection.wait_heartbeat()
-        print("Heartbeat received")
+        logging.info("Heartbeat received")
 
     def arm_pada(self):
         """Arm PADA"""
@@ -28,7 +29,7 @@ class Pada:
 
         # Wait for PADA to arm
         self.pada_connection.motors_armed_wait()
-        print("Armed!")
+        logging.info("Armed!")
 
 
 if __name__ == "__main__":

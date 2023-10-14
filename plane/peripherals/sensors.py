@@ -6,20 +6,23 @@ from threading import Thread
 from threading import current_thread
 from threading import get_ident
 from threading import get_native_id
+from utilities.config import Config
 import random
 import time
 from time import sleep
 import zmq
-
-# from ..utilities.helpers import millis
+import logging
 
 
 class Sensors:
-    def __init__(self, port, baud=57600, tries=30, fake=False):
-        self.port = port  # Can check which serial port by using 'lsusb'
-        self.fake = fake
+    def __init__(self, baud=57600, tries=30):
+        self.config = Config()
+
         self.baud = baud
         self.tries = tries
+        self.port = self.config.sensors["port"]
+        self.fake = False
+        self.generator = None
 
         # For more pymavlink functions: https://mavlink.io/en/mavgen_python/
         try:
@@ -32,11 +35,10 @@ class Sensors:
                 15,
                 1,
             )
-            print(f"{datetime.now()} [Pixhawk] - Connection successful")
-            self.generator = None
 
+            logging.info("Pixhawk connection successful.")
         except Exception as e:
-            print(f"{datetime.now()} [Pixhawk] - Connection failed, using fake data")
+            logging.info("Pixhawk connection failed, using fake data.")
             self.fake = True
             import fake_data.fake_lat_long_generator as fake_lat_long_generator
 
@@ -59,20 +61,19 @@ class Sensors:
 
         self.altitude_offset = sum / count  # altitude offset in ft
 
-    def read_data(self, zmq_queue, imu_format={}, gps_format={}):
+    def read_data(self, zmq_queue):
         """Start threads to read mavlink sensor data and write to zmq queue"""
         # Complete list of mavlink messages: https://mavlink.io/en/messages/common.html
         gps_thread = Thread(
-            target=self.read_gps, daemon=True, args=(zmq_queue, gps_format)
+            target=self.read_gps, daemon=True, args=(zmq_queue, self.config.gps_format)
         )
         gps_thread.start()
-        # imu_thread = Thread(target=self.read_imu, daemon=True, args=(zmq_queue, imu_format))
+        # imu_thread = Thread(target=self.read_imu, daemon=True, args=(zmq_queue, self.config.imu_format))
         # imu_thread.start()
 
     def read_imu(self, zmq_queue, imu_format):
         while True:
             imu_data = copy(imu_format)
-
             if self.fake:
                 for key in imu_data.keys():
                     if key != "timestamp" and key != "type":
@@ -92,18 +93,14 @@ class Sensors:
 
             # Add timestamp and push imu packet to zmq queue
             imu_data["timestamp"] = time.time_ns() // 1000000
-            print(imu_data)
             zmq_queue.put(imu_data)
 
             if self.fake:
                 sleep(0.03333)  # To achieve 30Hz data rate
 
     def read_gps(self, zmq_queue, gps_format):
-        gps_count = 0
         while True:
             gps_data = copy(gps_format)
-            if gps_count % 20 == 0:
-                print(f"Read GPS data {gps_count}")
             if self.fake:
                 lat, long, alt = next(self.generator)
                 gps_data["bearing"] = round(random.uniform(-15, 15), 4)
@@ -115,17 +112,13 @@ class Sensors:
                 gps = self.mav_connection.recv_match(
                     type="GLOBAL_POSITION_INT", blocking=True
                 )
-                gps_data["altitude"] = (
-                    gps.alt / 304.8
-                ) - self.altitude_offset  # in feet
+                gps_data["altitude"] = gps.alt / 304.8 - self.altitude_offset
                 gps_data["latitude"] = gps.lat
                 gps_data["longitude"] = gps.lon
                 gps_data["bearing"] = gps.hdg / 100.0
 
-            gps_count += 1
             # Add timestamp and push gps packet to zmq queue
             gps_data["timestamp"] = time.time_ns() // 1000000
-            # print(gps_data)
             zmq_queue.put(gps_data)
 
             if self.fake:

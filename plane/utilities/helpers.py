@@ -71,7 +71,6 @@ def convert_row_to_ascii(row):
 
 def print_to_ascii(frame):
     frame = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-
     for row in frame:
         print(convert_row_to_ascii(row))
 

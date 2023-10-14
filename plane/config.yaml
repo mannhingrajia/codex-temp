@@ -1,33 +1,27 @@
-# config file for config stuff
+# Config file for config stuff
+plane:
+  start_state       : idle # idle, collect
+  pub_port          : 5555
+  sub_port          : 5556
+  remote_server     : 144.126.213.3
 
-# preflight, idle, collect
-start_mode: collect
+camera:
+  use_camera        : False
+  show_images       : False
+  display_size      : [1920, 1080]
+  camera_source     : 0
+  video_file        : fake_data/flyover.mp4
 
-# automatically arm the pixhawk on boot
-peripherals:
-  # sensor_port    : com6 # windows config
-  sensor_port    : /dev/ttyACM0 # raspi port
-  use_camera     : False
-  display_size   : [1920, 1080]
-  camera_source  : 0
-  video_file     : fake_data/flyover.mp4 # used if use_camera is false
-  pixhawk        : True # Set false to use a fake pixhawk and fake data
-  data_rate      : 20
-  servo_pin      : 69
+sensors:
+  port              : /dev/ttyACM0 # raspi port
+  use_fake_data     : True
 
-communication:
-  plane_pub_port : 5555
-  plane_sub_port : 5556
-  server_ip      : 144.126.213.3 # remote server ip
+servo:
+  servo_pin         : 69
 
 logging:
-  terminal_log   : True
-  data_directory : flight_data/
-
-development:
-  show_images   : False # plane.py will show you the video feed
-  debug         : True
-  errors        : True
+  level             : INFO # NOTSET, DEBUG, INFO, WARNING, ERROR, CRITICAL
+  directory         : logging/
 
 # ZMQ data packet specs
 # All data structures also contain a type and timestamp field
