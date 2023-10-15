@@ -4,8 +4,8 @@ import random
 tbird_rc = (32.60979, -97.48397)
 
 
-def fake_oval_gps_generator(center=tbird_rc):
-    # Fake generator that produces AtlasDataPackets, which has lat, long, altitude, and possibly a prediction
+def fake_data_generator(center=tbird_rc):
+    # Fake generator that produces lat, long, altitude
     # generator that creates gps points in an oval around tbird stadium with an angle of -40 from the x axis
     # math is from https://math.stackexchange.com/a/2647450
     angle = -100  # degrees

@@ -56,8 +56,6 @@ class Plane:
         self.state = (
             States.COLLECT
             if self.config.plane["start_state"].lower() == "collect"
-            else States.PREFLIGHT
-            if self.config.plane["start_state"].lower() == "preflight"
             else States.IDLE
         )
 

@@ -32,7 +32,6 @@ from PySide6.QtWidgets import (
 import redis
 
 # local imports
-from utils.fake_generator import generator
 from utils import gps, triangulation
 from utils.plane_pub import GroundToPlanePub
 from utils.image_helper import (
@@ -70,9 +69,6 @@ class GamerGui(QMainWindow):
         """Initialize Gamer GUI."""
         super(GamerGui, self).__init__(parent=parent)
 
-        self.fake_data = False  # controls if we're listening to mercury or just using fake data from a generator
-        if self.fake_data:
-            self.generator = generator()
         self.ui = Ui_MainWindow()
         self.ui.setupUi(self)
         self.statusBar().hide()
@@ -114,6 +110,7 @@ class GamerGui(QMainWindow):
                 port=6379,
                 decode_responses=True,
                 socket_keepalive=True,
+                health_check_interval=30,
             )
             self.listener = self.redis.pubsub()
             self.listener.subscribe("image")
@@ -143,7 +140,9 @@ class GamerGui(QMainWindow):
         if not logs_dir.exists():
             logs_dir.mkdir()
 
-        log_path = logs_dir / (datetime.datetime.now().strftime("%m-%d-%Y, %H_%M_%S") + ".log")
+        log_path = logs_dir / (
+            datetime.datetime.now().strftime("%m-%d-%Y, %H_%M_%S") + ".log"
+        )
 
         # initialize logging to log to log file, stdout, and the log area of ui
         logging.basicConfig(
@@ -163,40 +162,33 @@ class GamerGui(QMainWindow):
         Function running in separate thread that fetches images to put in a queue.
         Can either use fake data or real data from redis pubsub.
         """
-        if self.fake_data:
-            # fake data from generator
-            while True:
-                timestamp, frame = next(self.generator, (None, None))
-                self.image_queue.put((timestamp, frame))
-                sleep(0.05)
-        else:
-            # real data from redis
-            while True:
-                try:
-                    for message in self.listener.listen():
-                        if message.get("data") == 1:
-                            print("Skipped starter messages from redis pubsub")
-                            continue
-                        image_dict = json.loads(message.get("data"))
-                        image = np.asarray(image_dict.get("image"), dtype="uint8")
-                        frame = cv2.imdecode(image, -1)
-                        timestamp = image_dict.get("time")
-                        self.image_queue.put((timestamp, frame))
-                        # print("Received image from Redis")
-                except Exception as e:
-                    # redis crashed, reopen it
-                    self.logger.error(f"Redis crashed, reopening it: {e}")
-                    import time
+        # real data from redis
+        while True:
+            try:
+                for message in self.listener.listen():
+                    if message.get("data") == 1:
+                        print("Skipped starter messages from redis pubsub")
+                        continue
+                    image_dict = json.loads(message.get("data"))
+                    image = np.asarray(image_dict.get("image"), dtype="uint8")
+                    frame = cv2.imdecode(image, -1)
+                    timestamp = image_dict.get("time")
+                    self.image_queue.put((timestamp, frame))
+                    # print("Received image from Redis")
+            except Exception as e:
+                # redis crashed, reopen it
+                self.logger.error(f"Redis crashed, reopening it: {e}")
+                import time
 
-                    time.sleep(2)
-                    self.redis = redis_helper.GGuiRedis(
-                        host="127.0.0.1",
-                        port=6379,
-                        decode_responses=True,
-                        socket_keepalive=True,
-                    )
-                    self.listener = self.redis.pubsub()
-                    self.listener.subscribe("image")
+                time.sleep(2)
+                self.redis = redis_helper.GGuiRedis(
+                    host="127.0.0.1",
+                    port=6379,
+                    decode_responses=True,
+                    socket_keepalive=True,
+                )
+                self.listener = self.redis.pubsub()
+                self.listener.subscribe("image")
 
     def read_images_from_buffer(self):
         """

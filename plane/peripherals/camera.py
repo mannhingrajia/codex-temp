@@ -32,7 +32,7 @@ class Camera:
             )
 
         self.cap = cv2.VideoCapture(camera_source)
-        atexit(self.dispose)
+        atexit.register(self.dispose)
 
     def read_image(self):
         ret, frame = self.cap.read()
@@ -54,6 +54,10 @@ class Camera:
                     logging.info("Error saving image to disk.")
             else:
                 logging.error("Error reading image.")
+        elif ret and not self.use_camera:
+            logging.info("Sent fake image")
+        else:
+            logging.error("Error reading physical camera: Check the config or wiring")
 
         if self.show_images:
             display = cv2.resize(frame, dsize=tuple(self.display_size))

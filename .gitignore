@@ -6,3 +6,4 @@ flight_data/*
 logs/*
 .venv/
 poetry.lock
+**.DS_Store

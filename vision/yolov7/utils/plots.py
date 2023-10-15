@@ -539,9 +539,9 @@ def plot_results(start=0, stop=0, bucket="", id=(), labels=(), save_dir=""):
         os.system(c)
     else:
         files = list(Path(save_dir).glob("results*.txt"))
-    assert len(
-        files
-    ), "No results.txt files found in %s, nothing to plot." % str(Path(save_dir).resolve())
+    assert len(files), "No results.txt files found in %s, nothing to plot." % str(
+        Path(save_dir).resolve()
+    )
     for fi, f in enumerate(files):
         try:
             results = np.loadtxt(

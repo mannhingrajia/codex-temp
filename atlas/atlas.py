@@ -163,9 +163,7 @@ class Atlas:
         :return: None
         """
 
-        im = Image.open(
-            Path(__file__).resolve().parent / "assets" / "ubcaerologo.png"
-        )
+        im = Image.open(Path(__file__).resolve().parent / "assets" / "ubcaerologo.png")
 
         menu_items = {
             "Report a bug": "https://gitlab.com/ubcaerodesign/dash/-/issues",

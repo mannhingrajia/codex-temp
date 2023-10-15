@@ -44,9 +44,7 @@ class MainWindow(QMainWindow):
 
     def __init__(self):
         super(MainWindow, self).__init__()
-        uic.loadUi(
-            Path(__file__).resolve().parent / "./assets/main_window.ui", self
-        )
+        uic.loadUi(Path(__file__).resolve().parent / "./assets/main_window.ui", self)
 
         self.sliderH = self.findChild(QSlider, "sliderH")
         self.sliderS = self.findChild(QSlider, "sliderS")

@@ -6,7 +6,9 @@ from threading import Thread
 from threading import current_thread
 from threading import get_ident
 from threading import get_native_id
+
 from utilities.config import Config
+from fake_data.fake_flight_data_generator import fake_data_generator
 import random
 import time
 from time import sleep
@@ -40,9 +42,7 @@ class Sensors:
         except Exception as e:
             logging.info("Pixhawk connection failed, using fake data.")
             self.fake = True
-            import fake_data.fake_lat_long_generator as fake_lat_long_generator
-
-            self.generator = fake_lat_long_generator.fake_oval_gps_generator()
+            self.generator = fake_data_generator()
 
     def calibrate_altitude(self, samples=20):
         count, sum = 0.0, 0.0
