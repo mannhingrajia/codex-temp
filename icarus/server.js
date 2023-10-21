@@ -30,7 +30,7 @@ sock.on('message', function(message) {
 // ws server connection
 wss.on('connection', function connection(ws) {
     console.log('WebSocket client connected');
-    
+
     // ws.on('message', function incoming(message) {
     //     console.log('received:', message);
     // });
