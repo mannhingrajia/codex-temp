@@ -360,12 +360,12 @@ class GamerGui(QMainWindow):
         widget2: StagingImage = self.ui.staging_area.itemAt(1).widget()
         angle1, timestamp1 = widget1.angle, widget1.timestamp
         angle2, timestamp2 = widget2.angle, widget2.timestamp
-        self.logger.info(
+        self.logger.debug(
             f"Angle, timestamp for images 1 and 2: {angle1}, {timestamp1}, {angle2}, {timestamp2}"
         )
         lat1, long1, bearing1 = self.redis.get_gps_data_from_timestamp(timestamp1)
         lat2, long2, bearing2 = self.redis.get_gps_data_from_timestamp(timestamp2)
-        self.logger.info(
+        self.logger.debug(
             f"Lat, long, bearing for images 1 and 2: {lat1}, {long1}, {bearing1}, {lat2}, {long2}, {bearing2}"
         )
         # convert the angle from usual four quadrant to 0 at the top,
@@ -380,12 +380,13 @@ class GamerGui(QMainWindow):
         intersect = triangulation.intersection_point(
             (lat1, long1), bearing_1_total, (lat2, long2), bearing_2_total
         )
-        self.logger.info(f"Intersect: {intersect}")
+
         lat = intersect.lat
         long = intersect.lon
+        target_name = f"g{self.predictions_sent_count}"
+        self.logger.info(f"Prediction {target_name}: {intersect}")
         if not gps.gps_make_sense(lat, long):
             self.logger.warning(f"Intersect {intersect} is not sensible!")
-        target_name = f"g{self.predictions_sent_count}"
         lat, long = gps.lat_long_to_degrees_e7(lat, long)
         prediction_dict = {
             "lat": lat,

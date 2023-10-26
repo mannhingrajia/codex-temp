@@ -150,8 +150,8 @@ class Plane:
                 sm.state = States.DROPPED
 
             elif self.state == States.DROPPED:
-                logging.info("Mission complete, coming home.")
-                sm.state = States.STOP
+                logging.info("PADA Dropped, continuing to collect data.")
+                sm.state = States.COLLECT
 
             elif self.state == States.STOP:
                 self.camera.dispose()
