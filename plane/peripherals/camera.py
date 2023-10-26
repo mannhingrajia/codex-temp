@@ -9,6 +9,27 @@ from utilities.config import Config
 from pathlib import Path
 import time
 import atexit
+import getpass
+
+
+def add_name_to_image(image):
+    user_name = getpass.getuser()
+    font = cv2.FONT_HERSHEY_SIMPLEX
+    font_scale = 0.5
+    font_color = (255, 255, 255)
+    font_thickness = 1
+
+    text_position = (0, 15)
+
+    cv2.putText(
+        image,
+        user_name,
+        text_position,
+        font,
+        font_scale,
+        font_color,
+        font_thickness,
+    )
 
 
 class Camera:
@@ -55,6 +76,8 @@ class Camera:
             else:
                 logging.error("Error reading image.")
         elif ret and not self.use_camera:
+            # add name to image, so we know who is using the server
+            add_name_to_image(frame)
             logging.info("Sent fake image")
         else:
             logging.error("Error reading physical camera: Check the config or wiring")
