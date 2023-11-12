@@ -329,21 +329,20 @@ class GamerGui(QMainWindow):
         self.ui.staging_area.addWidget(new_label)
         self.xy = None  # reset this so future images can't be saved with old centroids
 
-    def delete_last_staged_image(self):
+    def delete_staged_image(self, index):
         """
-        Deletes last image of staging area. Might be broken currently. Should replace with selecting images to delete
+        Deletes either the first or last image depending on user input. If index = 2, it deletes the last image,
+        if index = 1 it deletes the first image, if there is only one image, it deletes it.
         """
         n_staged_images = self.ui.staging_area.count()
         if n_staged_images == 0:
             self.logger.info("Can't delete from empty staging area!")
             return
-        end_index = n_staged_images - 1
+        if n_staged_images == 1 and index == 2:
+            index = 1
+        end_index = index - 1
         widget = self.ui.staging_area.itemAt(end_index)
-        widget.widget().setParent(
-            None
-        )  # if this line isn't here, the image lingers because main window adopts it
-        self.ui.staging_area.removeItem(widget)
-        # to kill a widget for real you have to set its parent to None too
+        widget.widget().setParent(None)
 
     def commit_staged_images(self):
         """
@@ -534,7 +533,9 @@ class GamerGuiKeyPressFilter(QObject):
             elif text == "s":
                 widget.stage_current_pic()
             elif text == "x":
-                widget.delete_last_staged_image()
+                widget.delete_staged_image(2)
+            elif text == "z":
+                widget.delete_staged_image(1)
             elif text == "g":
                 # confirms that staging area, sends prediction to target_prediction topic
                 widget.commit_staged_images()
@@ -544,11 +545,11 @@ class GamerGuiKeyPressFilter(QObject):
                 # update UI to tell user if centroid snapping is on or off
                 if widget.centroid_snapping:
                     widget.ui.controls.setText(
-                        "S: Stage  |   X: delete    |    C: Centroid snap: Off"
+                        "S: Stage  |   Z/X: delete 1st/2nd image    |    C: Centroid snap: Off"
                     )
                 else:
                     widget.ui.controls.setText(
-                        "S: Stage  |   X: delete    |    C: Centroid snap: On"
+                        "S: Stage  |   Z/X: delete 1st/2nd image    |    C: Centroid snap: On"
                     )
                 widget.centroid_snapping = not widget.centroid_snapping
                 widget.logger.info(

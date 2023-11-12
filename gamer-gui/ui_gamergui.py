@@ -3,7 +3,7 @@
 ################################################################################
 ## Form generated from reading UI file 'gamergui.ui'
 ##
-## Created by: Qt User Interface Compiler version 6.5.2
+## Created by: Qt User Interface Compiler version 6.6.0
 ##
 ## WARNING! All changes made in this file will be lost when recompiling UI file!
 ################################################################################
@@ -118,6 +118,7 @@ class Ui_MainWindow(object):
 
         self.widget = QWidget(self.bin_area)
         self.widget.setObjectName("widget")
+        self.widget.setStyleSheet("")
         self.verticalLayout_3 = QVBoxLayout(self.widget)
         self.verticalLayout_3.setObjectName("verticalLayout_3")
         self.staging_area = QVBoxLayout()
@@ -442,7 +443,7 @@ class Ui_MainWindow(object):
         self.controls.setText(
             QCoreApplication.translate(
                 "MainWindow",
-                " S: Stage  |   X: delete    |    C: Centroid snap: On",
+                " S: Stage  |   Z/X: Delete top/bottom image    |    C: Centroid snap: On",
                 None,
             )
         )

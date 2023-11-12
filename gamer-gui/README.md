@@ -25,8 +25,6 @@ The output of Gamer GUI is GPS predictions for targets.
 # Some useful patterns for this repo:
 ```
 Steps in order to run PySide6 and QT Designer:
- - remember to create a requirements text file - python 3.9.13
- - enter into the terminal: pip install pyside6
  - to run the QT Designer: pyside6-designer. Make a new project or open an existing one e.g. gamergui.ui
  - save whatever window you create into the project file name it is as .ui file
  - use terminal to convert UI file to a PY file: pyside6-uic gamergui.ui -o ui_gamergui.py
