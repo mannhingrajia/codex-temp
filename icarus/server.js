@@ -20,7 +20,6 @@ sock.on('message', function(message) {
                 client.send(JSON.stringify(currentData));
             }
         });
-        console.log(currentData);
     } catch (error) {
         console.error('Error parsing ZMQ message:', error);
     }
@@ -30,10 +29,6 @@ sock.on('message', function(message) {
 // ws server connection
 wss.on('connection', function connection(ws) {
     console.log('WebSocket client connected');
-
-    // ws.on('message', function incoming(message) {
-    //     console.log('received:', message);
-    // });
 
     ws.on('close', function close() {
         console.log('WebSocket client disconnected');

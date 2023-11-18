@@ -1,0 +1,50 @@
+# same as docker-compose.yml but with added server service, and use_server env var set to false for mercury
+version: '3'
+services:
+  redis:
+    image: redis/redis-stack:latest
+    ports:
+      - "6379:6379"
+      - "8001:8001"
+    volumes:
+      - redis_data:/data
+
+  mercury:
+    build:
+      context: mercury/
+    ports:
+      - "6000:6000"
+    environment:
+      redis_host: "redis"
+      remote_server: "false"
+    depends_on:
+      - server
+
+  icarus-ws:
+    build:
+      context: icarus/
+      dockerfile: Dockerfile-icarus-ws
+    ports:
+      - "5001:5001" # avoid 5000 because of MacOS control center
+
+  icarus-react:
+    build:
+      context: icarus/
+      dockerfile: Dockerfile-icarus-react
+    ports:
+      - "3000:3000"
+
+  server: # run the server locally instead of using the remote one
+    build:
+      context: telemetry/
+    ports:
+      # don't expose 5556 otherwise plane's sub is unable to bind to it fsr.
+      - "5555:5555"
+      - "5557:5557"
+      - "5558:5558"
+    environment:
+      local: "true"
+      host_ip: ${host_ip}
+
+volumes:
+  redis_data:

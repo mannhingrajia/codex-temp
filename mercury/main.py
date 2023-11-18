@@ -11,31 +11,27 @@ import redis
 import zmq
 from dotenv import load_dotenv
 
-load_dotenv()
+from helpers.networking import make_zmq_socket
 
-use_server = os.environ["use_server"].lower() == "true"
+# if running with python test.py --local, we set remote_server with docker compose instead of dotenv
+if "remote_server" not in os.environ:
+    load_dotenv()
+
+remote_server = os.environ["remote_server"].lower() == "true"
+ground_sub_port = 5557
 redis_host = os.environ.get("redis_host", "127.0.0.1")
 
 # Handle Ctrl+C while ZMQ is working
 signal.signal(signal.SIGINT, signal.SIG_DFL)
 
 
-def make_ground_sub(server_ip, ground_sub_port):
-    sub_address = f"tcp://{server_ip}:{ground_sub_port}"
-    context = zmq.Context()
-    context.setsockopt(zmq.LINGER, 1)
-    ground_sub = context.socket(zmq.SUB)
-    if use_server:
-        ground_sub.connect(sub_address)
-    else:
-        ground_sub.bind(sub_address)
-    ground_sub.setsockopt(zmq.SUBSCRIBE, b"")
-    print(f"Ground Sub connected to {sub_address}")
-    return ground_sub
-
-
 class GroundSub:
     def __init__(self) -> None:
+        """
+        Subscriber to data from the server. If remote server, connect to its ip, otherwise bind to 0.0.0.0 to listen
+        to Docker server.
+        Our ZMQ docs: https://docs.google.com/document/d/1J_Gdc7iPWV1LekobKUTpKMzVt-vNSunPHbohVICuwz4/edit
+        """
         print("Initializing ground subscriber")
         # mercury is going to keep track of the plane state and PADA altitude, and just send that to Icarus
         # after the PADA is dropped, PADA altitude should remain constant
@@ -44,11 +40,16 @@ class GroundSub:
         self.pada_altitude_locked = None
 
         # zmq for receiving data from the plane
-        local_ip = "127.0.0.1"
+
         server_ip = "144.126.213.3"
-        ip = server_ip if use_server else local_ip
-        ground_sub_port = 5557 if use_server else 5555
-        self.ground_sub = make_ground_sub(ip, ground_sub_port)
+        if remote_server:
+            self.ground_sub = make_zmq_socket(
+                server_ip, ground_sub_port, "mercury", "connect", "sub"
+            )
+        else:
+            self.ground_sub = make_zmq_socket(
+                "0.0.0.0", ground_sub_port, "mercury", "bind", "sub"
+            )
 
         # redis for distributing and saving data
         self.redis = redis.Redis(host=redis_host, port=6379, decode_responses=True)
@@ -69,7 +70,11 @@ class GroundSub:
             # Optional sleep to control the rate of data generation and sending
             time.sleep(0.1)  # Adjust this to control the rate of data generation
 
-            data = self.ground_sub.recv_json()
+            try:
+                data = self.ground_sub.recv_json()
+            except UnicodeDecodeError as e:
+                print(f"Ignoring Bad JSON: {e}")
+                continue
 
             # check type for img, imu, or gps
             data_type = data.get("type")

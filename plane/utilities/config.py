@@ -6,9 +6,13 @@ from dotenv import load_dotenv
 
 class Config:
     def __init__(self):
-        load_dotenv()
+        # if running with test.py (--local or otherwise), we set use_server with Popen instead of dotenv
+        # this ensures test.py without local uses the remote server and test.py --local uses the local server,
+        # regardless of the .env file. .env should be used when running without test.py.
+        if "remote_server" not in os.environ:
+            load_dotenv()
         self.load_yaml_config()
-        self.use_server = os.environ["use_server"].lower() == "true"
+        self.remote_server = os.environ["remote_server"].lower() == "true"
 
     def load_yaml_config(self):
         config_path = Path(__file__).resolve().parent.parent / "config.yaml"

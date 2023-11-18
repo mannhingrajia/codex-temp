@@ -208,6 +208,7 @@ class Plane:
         except Exception as e:
             traceback.print_exc()
             logging.error(f"Error initializing sockets: {e}")
+            raise e
 
     def read_command(self):
         """

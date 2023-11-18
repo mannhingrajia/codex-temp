@@ -1,32 +1,39 @@
+"""
+Probably read our ZMQ docs if anything doesn't make sense:
+https://docs.google.com/document/d/1J_Gdc7iPWV1LekobKUTpKMzVt-vNSunPHbohVICuwz4/edit
+"""
 import time
-import zmq
-import numpy as np
 import logging
 from threading import Thread
+import sys
+from pathlib import Path
+
+import zmq
 from zmq.error import Again
-from datetime import datetime
-from json import JSONEncoder
+
 from utilities.config import Config
+
+# python doesn't allow relative imports in scripts that are run directly, only in modules, so do this path hack
+sys.path.append(str(Path(__file__).resolve().parent.parent.parent))
+from helpers.networking import make_zmq_socket
 
 
 class PlanePub:
     def __init__(self, zmq_queue):
-        # ----- DATA TRANSMISSION SOCKET ---------- #
+        """
+        Transmit data to the server. If remote_server, connect to it, otherwise connect to localhost.
+        Args:
+            zmq_queue: queue where we put data and images into
+        """
         self.config = Config()
         server_ip = (
-            "127.0.0.1"
-            if not self.config.use_server
-            else self.config.plane["remote_server"]
+            self.config.plane["remote_server_ip"]
+            if self.config.remote_server
+            else "127.0.0.1"
         )
-        context = zmq.Context()
-
-        # Plane publisher socket (send flight data)
-        self.data_pub = context.socket(zmq.PUB)
-        data_pub_address = f"tcp://{server_ip}:{self.config.plane['pub_port']}"
-        logging.info(f"Plane pub address: {data_pub_address}")
-        self.data_pub.connect(data_pub_address)
-        self.data_pub.setsockopt(zmq.SNDHWM, 0)
-        context.setsockopt(zmq.LINGER, 1)
+        self.data_pub = make_zmq_socket(
+            server_ip, self.config.plane["pub_port"], "plane", "connect", "pub"
+        )
 
         # Start new thread to continuously read from zmq queue and and sends to publisher socket
         zmq_publisher = Thread(target=self.send, daemon=True, args=(zmq_queue,))
@@ -50,22 +57,22 @@ class PlanePub:
 
 class PlaneSub:
     def __init__(self):
+        """
+
+        Receive commands from the ground. If remote_server, connect to it, otherwise bind to 0.0.0.0 to listen to
+        the server running in Docker.
+        """
         self.config = Config()
 
-        server_ip = (
-            "127.0.0.1"
-            if not self.config.use_server
-            else self.config.plane["remote_server"]
-        )
-        context = zmq.Context()
-        self.plane_sub = context.socket(zmq.SUB)
-        address = f"tcp://{server_ip}:{self.config.plane['sub_port']}"
-        self.plane_sub.connect(address)
-        self.plane_sub.setsockopt(
-            zmq.SUBSCRIBE, b""
-        )  # accept any bytes in this subscriber
-
-        logging.info(f"Plane sub address {address}.")
+        if self.config.remote_server:
+            ip = self.config.plane["remote_server_ip"]
+            self.plane_sub = make_zmq_socket(
+                ip, self.config.plane["sub_port"], "plane", "connect", "sub"
+            )
+        else:
+            self.plane_sub = make_zmq_socket(
+                "0.0.0.0", self.config.plane["sub_port"], "plane", "bind", "sub"
+            )
         time.sleep(1)
 
     def read(self):

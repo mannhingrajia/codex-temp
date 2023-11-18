@@ -3,7 +3,7 @@ plane:
   start_state       : collect # idle, collect
   pub_port          : 5555
   sub_port          : 5556
-  remote_server     : 144.126.213.3
+  remote_server_ip  : 144.126.213.3
 
 camera:
   use_camera        : False

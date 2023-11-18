@@ -63,7 +63,7 @@ have a choice. Open a terminal and you should be able to run `docker --version` 
 Our documentation about Docker can be found [here](https://docs.google.com/document/d/1wTyrBEYIiRMZdCu6C5H7zol1Ke_rwyTmZB9FfMqc6j4/edit?usp=sharing)
 
 ## Running the code
-See the [releases](https://github.com/ubcaerodesign/codex/releases) page for snapshots that describe how to run the code.
+See the [releases](https://github.com/ubcaerodesign/codex/releases) page for snapshots that describe how to run the code at certain points in time.
 Snapshots should be updated when big changes are made to this repo, with new instructions for how
 to run everything together.
 
