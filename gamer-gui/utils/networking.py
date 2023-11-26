@@ -4,7 +4,8 @@ import logging
 import atexit
 
 # set logging level to info
-logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger("networking")
+logger.setLevel(logging.INFO)
 
 
 def make_zmq_socket(ip, port, parent_name, bind_or_connect, pub_or_sub, context=None):
@@ -56,7 +57,7 @@ def make_zmq_socket(ip, port, parent_name, bind_or_connect, pub_or_sub, context=
 
     past_tense = "bound" if bind_or_connect == "bind" else "connected"
 
-    logging.info(f"{parent_name} {pub_or_sub} {past_tense} to {address}")
+    logger.info(f"{parent_name} {pub_or_sub} {past_tense} to {address}")
 
     def cleanup_zmq_context():
         socket.close()
