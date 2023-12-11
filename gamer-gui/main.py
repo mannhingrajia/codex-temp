@@ -7,7 +7,6 @@ select the centroid of targets to send to some algorithm.
 import copy
 import datetime
 import logging
-import os
 import sys
 from math import atan2, degrees
 from threading import Thread
@@ -45,6 +44,8 @@ import utils.redis_helper as redis_helper
 
 from ui_gamergui import Ui_MainWindow
 
+from angel.angel import Angel
+
 
 class GamerGui(QMainWindow):
     """Main application code"""
@@ -68,6 +69,10 @@ class GamerGui(QMainWindow):
     def __init__(self, parent=None):
         """Initialize Gamer GUI."""
         super(GamerGui, self).__init__(parent=parent)
+
+        # angel set-up
+        self.angel = Angel()
+        self.angel.setup()
 
         self.ui = Ui_MainWindow()
         self.ui.setupUi(self)
@@ -248,8 +253,25 @@ class GamerGui(QMainWindow):
 
         # set the image area to the image in the label
         frame = label.frame_medium
-        image = cv_image_to_pixmap(frame)
-        self.ui.image_area.setPixmap(image)
+
+        # frame is the image being predicted
+        coordinates = list(self.angel.predict(frame))
+        coordinates_tuple = coordinates[0]
+
+        # the image might not be filling the image_area, so compensate by doing some math
+        viewport_size = self.ui.image_area.size()
+        image_size = frame.shape
+        x_offset = (viewport_size.width() - image_size[1]) // 2
+        y_offset = (viewport_size.height() - image_size[0]) // 2
+
+        temp_img = copy.deepcopy(frame)
+        hsv = get_hsv_at_point(temp_img, x_offset, y_offset)
+
+        self.xy = coordinates_tuple
+        annotate_centroid(temp_img, self.xy, hsv, "centroid")
+
+        self.ui.image_area.setPixmap(cv_image_to_pixmap(temp_img))
+        self.image = copy.deepcopy(temp_img)
 
     def big_picture_click_event(self, event):
         """

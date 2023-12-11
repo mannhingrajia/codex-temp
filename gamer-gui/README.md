@@ -22,7 +22,7 @@ fetched for the few images that we select by doing binary search using the image
 The output of Gamer GUI is GPS predictions for targets.
 
 
-# Some useful patterns for this repo:
+## Some useful patterns for this repo:
 ```
 Steps in order to run PySide6 and QT Designer:
  - to run the QT Designer: pyside6-designer. Make a new project or open an existing one e.g. gamergui.ui
@@ -30,3 +30,8 @@ Steps in order to run PySide6 and QT Designer:
  - use terminal to convert UI file to a PY file: pyside6-uic gamergui.ui -o ui_gamergui.py
  - now there should be a py file in the project that creates the ui you designed in qt
 ```
+
+
+## Angel
+Angel is a machine learning model that finds targets in images automatically using YOLOv7. It is run
+automatically when the payload specialist clicks on images in Gamer GUI. 
