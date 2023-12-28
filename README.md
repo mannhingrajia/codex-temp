@@ -67,6 +67,23 @@ See the [releases](https://github.com/ubcaerodesign/codex/releases) page for sna
 Snapshots should be updated when big changes are made to this repo, with new instructions for how
 to run everything together.
 
+Currently, after doing all the installation above, activating the virtual environment, and running Docker
+Desktop, you can run
+
+```
+python test.py --local
+``` 
+
+to run everything locally.
+
+While the system is still running, run 
+```
+python save_redis.py
+```
+
+to save the GPS and target prediction data to csv files.
+
+
 ## Modules
 This monorepo is composed of modules. A module is a project that accomplishes some individual task.
 
