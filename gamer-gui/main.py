@@ -14,13 +14,14 @@ from time import sleep
 import json
 import queue
 from pathlib import Path
+import ctypes
 
 # Third-party libraries
 import cv2
 import numpy as np
-from PySide6 import QtCore, QtWidgets
+from PySide6 import QtCore, QtWidgets, QtGui
 from PySide6.QtCore import QObject, QEvent, Qt
-from PySide6.QtGui import QPalette, QColor
+from PySide6.QtGui import QPalette, QColor, QPixmap
 from PySide6.QtWidgets import (
     QLabel,
     QMainWindow,
@@ -28,6 +29,7 @@ from PySide6.QtWidgets import (
     QTextEdit,
     QSizePolicy,
 )
+from PySide6.QtGui import QPixmap, QMouseEvent
 import redis
 
 # local imports
@@ -66,9 +68,18 @@ class GamerGui(QMainWindow):
     center_predictions_sent_count = 0
     centroid_snapping = True
 
+    myappid = "ubcaerodesigntaskbaricon"  # arbitrary string
+    ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(myappid)
+
     def __init__(self, parent=None):
         """Initialize Gamer GUI."""
         super(GamerGui, self).__init__(parent=parent)
+        self.setWindowFlag(Qt.FramelessWindowHint)  # deletes entire title bar
+
+        self.window_title = QLabel("UBC AeroDesign Gamer GUI", self)
+
+        # window styling
+        self.setWindowIcon(QtGui.QIcon("gamer-gui/assets/logo.png"))
 
         # angel set-up
         self.angel = Angel()
@@ -80,6 +91,15 @@ class GamerGui(QMainWindow):
 
         self.logger = self.setup_logging()
 
+        # set pixmaps
+        self.ui.textlogo.setPixmap(QPixmap("gamer-gui/assets/textlogo.png"))
+        self.ui.close_button.setIcon(QtGui.QIcon("gamer-gui/assets/close.png"))
+        self.ui.minimize_button.setIcon(QtGui.QIcon("gamer-gui/assets/minimize.png"))
+
+        # Connect signals to slots
+        self.ui.close_button.clicked.connect(self.window_close)
+        self.ui.minimize_button.clicked.connect(self.window_minimize)
+
         # react to mouse clicks on the main area
         self.ui.image_area.setMouseTracking(True)
         self.ui.image_area.mousePressEvent = self.big_picture_click_event
@@ -90,18 +110,19 @@ class GamerGui(QMainWindow):
         self.ui.gallery.itemClicked.connect(self.gallery_clicked)
 
         # plane control buttons
-        self.ui.capture_image_button.clicked.connect(self.plane_capture_image)
+        # self.ui.capture_image_button.clicked.connect(self.plane_capture_image)
         self.ui.state_select_dropdown.addItems(["", "STOP", "IDLE", "COLLECT"])
         self.ui.set_state_button.clicked.connect(self.plane_set_state)
         self.ui.load_static_button.clicked.connect(self.load_static_lat_long)
         self.ui.load_prediction_button.clicked.connect(self.load_prediction_lat_long)
         # review near comp based on what our arming behaviour is
-        # self.ui.send_target_drop_button.clicked.connect(self.plane_send_target_drop)
+
         self.ui.send_target_drop_button.clicked.connect(
             self.force_drop
         )  # we are not arming at comp, just force drop
         self.ui.manual_load_button.clicked.connect(self.manual_load_lat_long)
-        self.ui.force_drop_button.clicked.connect(self.force_drop)
+        self.ui.force_drop_slider.setMaximum(100)
+        self.ui.force_drop_slider.valueChanged.connect(self.check_force_drop)
 
         # key press reaction setup
         self.eventFilter = GamerGuiKeyPressFilter(parent=self)
@@ -137,6 +158,12 @@ class GamerGui(QMainWindow):
 
         self.plane_pub = GroundToPlanePub()
         self.logger.info("GamerGUI initialized")
+
+    def window_close(self):
+        self.close()
+
+    def window_minimize(self):
+        self.showMinimized()
 
     def setup_logging(self):
         """Set up logger to log to a file, the logging area of the UI, and stdout."""
@@ -401,7 +428,6 @@ class GamerGui(QMainWindow):
         intersect = triangulation.intersection_point(
             (lat1, long1), bearing_1_total, (lat2, long2), bearing_2_total
         )
-
         lat = intersect.lat
         long = intersect.lon
         target_name = f"g{self.predictions_sent_count}"
@@ -419,6 +445,10 @@ class GamerGui(QMainWindow):
         self.redis.publish("target_prediction", json.dumps(prediction_dict))
         self.redis.hset("target_prediction", target_name, json.dumps(prediction_dict))
         self.predictions_sent_count += 1
+
+    def check_force_drop(self, value):
+        if value == self.ui.force_drop_slider.maximum():
+            self.force_drop()
 
     def force_drop(self):
         """Sends signal to plane to force servo open"""
@@ -468,7 +498,10 @@ class GamerGui(QMainWindow):
         self.logger.info("Loading static lat long")
         lat, long = gps.lat_long_to_degrees_e7(self.static_lat, self.static_long)
         self.chosen_lat_long = (lat, long)
-        self.ui.current_prediction_label.setText(f"Lat, long: {self.chosen_lat_long})")
+
+        self.ui.lat_line_edit.setText(str(self.chosen_lat_long[0]))
+        self.ui.long_line_edit.setText(str(self.chosen_lat_long[1]))
+
         self.logger.info(f"Static lat long set to {self.chosen_lat_long}")
 
     def load_prediction_lat_long(self):
@@ -491,7 +524,10 @@ class GamerGui(QMainWindow):
             # return
         lat, long = gps.lat_long_to_degrees_e7(lat, long)
         self.chosen_lat_long = (lat, long)
-        self.ui.current_prediction_label.setText(f"Lat, long: {self.chosen_lat_long})")
+
+        self.ui.lat_line_edit.setText(str(self.chosen_lat_long[0]))
+        self.ui.long_line_edit.setText(str(self.chosen_lat_long[1]))
+
         self.logger.info(f"Prediction lat long set to {self.chosen_lat_long}")
 
     def plane_send_target_drop(self):
@@ -531,7 +567,10 @@ class GamerGui(QMainWindow):
             # return
         lat, long = gps.lat_long_to_degrees_e7(lat, long)
         self.chosen_lat_long = (lat, long)
-        self.ui.current_prediction_label.setText(f"Lat, long: {self.chosen_lat_long})")
+
+        self.ui.lat_line_edit.setText(str(self.chosen_lat_long[0]))
+        self.ui.long_line_edit.setText(str(self.chosen_lat_long[1]))
+
         self.logger.info(f"Manual lat long set to {self.chosen_lat_long}")
 
 
@@ -594,9 +633,12 @@ class QPlainTextEditLogger(logging.Handler):
 
     def __init__(self, parent):
         super().__init__()
+
         self.widget = QTextEdit()
         self.widget.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
-        self.widget.setStyleSheet("background-color: white;")
+        self.widget.setStyleSheet(
+            "color: white;\n background-color: #0D1B28; \n border-radius: 5px;"
+        )
         parent.setWidget(self.widget)
         self.widget.setReadOnly(True)
 
