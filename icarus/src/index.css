@@ -1,7 +1,7 @@
 @import url('https://fonts.googleapis.com/css2?family=Titillium+Web:wght@600&display=swap');
 @import url('https://fonts.googleapis.com/css2?family=Lato:display=swap');
 
-h1{
+h1 {
   font-size: 200px;
   line-height: 1;
   margin-block: 0;
@@ -35,9 +35,12 @@ h3 {
 body {
   margin: 0;
   width: 100%;
-  height: 100%;
+  height: 100vh;
   overflow-x: hidden;
+  display: grid;
+  grid-template-columns: 1fr;
   background-color: #070C11;
+  align-content: center
 }
 
 .App {
@@ -45,13 +48,14 @@ body {
   align-items: center;
   justify-content: center;
   margin: 0px auto;
+  margin: auto;
   width: 100%;
   max-width: 1200px;
-  padding: 45px 45px 0 45px;
+  padding: 0 45px;
   color: #fff;
 }
 
-.data-container{
+.data-container {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -60,7 +64,7 @@ body {
   max-width: 1600px;
 }
 
-.data-block{
+.data-block {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -72,11 +76,11 @@ body {
   border-radius: 20px;
 }
 
-.data-block h3{
+.data-block h3 {
   line-height: 0;
 }
 
-.latency-container{
+.latency-container {
   display: flex;
   flex-direction: row;
   align-items: center;
@@ -84,7 +88,7 @@ body {
   width: 100%;
 }
 
-.latency-block{
+.latency-block {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -99,12 +103,12 @@ body {
   font-size: 16px;
 }
 
-.total-latency h3{
+.total-latency h3 {
   color: rgb(255, 255, 255);
 }
 
-@media  (max-width: 576px){
+@media (max-width: 576px) {
   .App {
-    padding: 45px 20px 0 20px;
+    padding: 0 20px;
   }
 }
