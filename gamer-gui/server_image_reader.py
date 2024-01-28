@@ -1,0 +1,40 @@
+import redis
+import time
+import json
+import os
+
+from utils.networking import make_zmq_socket
+
+
+def read_images(server_ip, ground_sub_port):
+    img_count = 0
+
+    redis_host = os.environ.get("redis_host", "127.0.0.1")
+    redis_inst = redis.Redis(host=redis_host, port=6379, decode_responses=True)
+
+    ground_sub = make_zmq_socket(
+        server_ip, ground_sub_port, "image_reader", "connect", "sub"
+    )
+
+    while True:
+        # Optional sleep to control the rate of data generation and sending
+        time.sleep(0.1)  # Adjust this to control the rate of data generation
+
+        try:
+            data = ground_sub.recv_json()
+        except UnicodeDecodeError as e:
+            print(f"Ignoring Bad JSON: {e}")
+            continue
+
+        # check type for img, imu, or gps
+        data_type = data.get("type")
+
+        if data_type == "img":
+            # if it's an img packet, use redis to pubsub it to ggui
+            if img_count % 10 == 0:
+                print(f"Received image {img_count}")
+            img_count += 1
+            redis_inst.publish(
+                "image",
+                json.dumps({"image": data.get("image"), "time": data.get("timestamp")}),
+            )

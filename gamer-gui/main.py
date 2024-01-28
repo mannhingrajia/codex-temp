@@ -14,6 +14,7 @@ from time import sleep
 import json
 import queue
 from pathlib import Path
+import multiprocessing
 import ctypes
 
 # Third-party libraries
@@ -47,6 +48,8 @@ import utils.redis_helper as redis_helper
 from ui_gamergui import Ui_MainWindow
 
 from angel.angel import Angel
+
+from server_image_reader import read_images
 
 
 class GamerGui(QMainWindow):
@@ -147,6 +150,11 @@ class GamerGui(QMainWindow):
         # read images from redis and put them in threadsafe queue
         img_read_thread = Thread(target=self.read_images_to_buffer, daemon=True)
         img_read_thread.start()
+
+        process = multiprocessing.Process(
+            target=read_images, args=("144.126.213.3", 5557)
+        )
+        process.start()
 
         # take them out at a slower rate and put them in the gallery
         gallery_filling_thread = Thread(
