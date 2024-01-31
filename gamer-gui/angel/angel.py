@@ -1,19 +1,9 @@
-"""YOLOv7 Machine learning model for finding targets in images."""
-import os
-from pathlib import Path
-
-
+from ultralytics import YOLO
 import cv2
+from pathlib import Path
 import torch
 import numpy as np
-from numpy import random
-from models.experimental import attempt_load
-from angel.torch_utils import select_device
-from angel.general import (
-    check_img_size,
-    non_max_suppression,
-    scale_coords,
-)
+import os
 
 
 def letterbox(
@@ -25,6 +15,22 @@ def letterbox(
     scaleup=True,
     stride=32,
 ):
+    """
+    Resize the input image to fit within a specified shape while maintaining its aspect ratio.
+
+    Parameters:
+    - img (np.ndarray): The input image.
+    - new_shape (Union[int, Tuple[int, int]]): The target shape for the image.
+    - color (Tuple[int, int, int]): The color of the border added during resizing.
+    - auto (bool): If True, compute the minimum rectangle; otherwise, use stretch.
+    - scaleFill (bool): If True, stretch the image instead of padding.
+    - scaleup (bool): If True, allow scaling up; otherwise, only scale down.
+    - stride (int): The stride used for padding.
+
+    Returns:
+    Tuple[np.ndarray, Tuple[float, float], Tuple[float, float]]: The resized image, scale ratios, and padding values.
+    """
+
     shape = img.shape[:2]  # current shape [height, width]
     if isinstance(new_shape, int):
         new_shape = (new_shape, new_shape)
@@ -58,51 +64,82 @@ def letterbox(
     return img, ratio, (dw, dh)
 
 
+def scale_coords(img1_shape, coords, img0_shape, ratio_pad=None):
+    """
+    Rescale coordinates from one image shape to another.
+
+    Parameters:
+    - img1_shape (Tuple[int, int]): The shape of the source image.
+    - coords (np.ndarray): The coordinates (xyxy) to be rescaled.
+    - img0_shape (Tuple[int, int]): The shape of the target image.
+    - ratio_pad (Union[None, Tuple[Tuple[float, float], Tuple[float, float]]]): Optional ratio and padding values.
+
+    Returns:
+    np.ndarray: Rescaled coordinates.
+    """
+    # Rescale coords (xyxy) from img1_shape to img0_shape
+    if ratio_pad is None:  # calculate from img0_shape
+        gain = min(
+            img1_shape[0] / img0_shape[0], img1_shape[1] / img0_shape[1]
+        )  # gain  = old / new
+        pad = (img1_shape[1] - img0_shape[1] * gain) / 2, (
+            img1_shape[0] - img0_shape[0] * gain
+        ) / 2  # wh padding
+    else:
+        gain = ratio_pad[0][0]
+        pad = ratio_pad[1]
+
+    coords[:, [0, 2]] -= pad[0]  # x padding
+    coords[:, [1, 3]] -= pad[1]  # y padding
+    coords[:, :4] /= gain
+    clip_coords(coords, img0_shape)
+    return coords
+
+
+def clip_coords(boxes, img_shape):
+    # Clip bounding xyxy bounding boxes to image shape (height, width)
+    boxes[:, 0].clamp_(0, img_shape[1])  # x1
+    boxes[:, 1].clamp_(0, img_shape[0])  # y1
+    boxes[:, 2].clamp_(0, img_shape[1])  # x2
+    boxes[:, 3].clamp_(0, img_shape[0])  # y2
+
+
 class Angel:
     def __init__(self):
-        classes_to_filter = None  # Example ['bob','stewart'] Note that capital matters. Match class to labelled image name exactly.
+        self.model = None
 
-        self.opt = {
-            # Path to weights file default weights are for nano model
-            "weights": Path(__file__).parent / "best.pt",
-            "yaml": Path(__file__).parent / "opt.yaml",
-            "img-size": 640,  # default image size
-            "conf-thres": 0.40,  # confidence threshold for inference.
-            "iou-thres": 0.45,  # NMS IoU threshold for inference.
-            "device": "cpu",  # device to run our model i.e. 0 or 0,1,2,3 or cpu
-            "classes": classes_to_filter,  # list of classes to filter or None
-        }
+    def setup(self, device="cpu", imgsz=640, stride=32, half=False):
+        """
+        Set up the Angel object with the YOLO model and configuration.
 
-    @torch.no_grad()
-    def setup(self):
-        weights, self.imgsz = self.opt["weights"], self.opt["img-size"]
-        self.device = select_device(self.opt["device"])
-        self.half = self.device.type != "cpu"
-        self.model = attempt_load(weights, map_location=self.device)
-        self.stride = int(self.model.stride.max())
-        self.imgsz = check_img_size(self.imgsz, s=self.stride)
-        if self.half:
-            self.model.half()
+        Parameters:
+        - device (str): The device to use for inference (default is "cpu").
+        - imgsz (int): The target size for input images (default is 640).
+        - stride (int): The stride used during resizing (default is 32).
+        - half (bool): If True, use half-precision floating-point format (default is False).
+        """
 
-        # print(weights)
-        # print(self.model)
+        # Load the model
+        model_path = Path(__file__).parent / "v8kevin15.pt"
+        self.model = YOLO(model_path)
+        self.device = device
+        self.imgsz = imgsz
+        self.stride = stride
+        self.half = half
 
-        self.names = (
-            self.model.module.names
-            if hasattr(self.model, "module")
-            else self.model.names
-        )
-        self.colors = [[random.randint(0, 255) for _ in range(3)] for _ in self.names]
-        if self.device.type != "cpu":
-            self.model(
-                torch.zeros(1, 3, self.imgsz, self.imgsz)
-                .to(self.device)
-                .type_as(next(self.model.parameters()))
-            )
+    def predict(self, img_hat):
+        """
+        Make predictions on the input image using the YOLO model.
 
-    @torch.no_grad()
-    def predict(self, img0):
-        img = letterbox(img0, self.imgsz, stride=self.stride)[0]
+        Parameters:
+        - img_hat (np.ndarray): The input image.
+
+        Returns:
+        List[Tuple[int, int]]: A list of predicted coordinates (x, y).
+        """
+
+        # resize the image
+        img = letterbox(img_hat, self.imgsz, stride=self.stride)[0]
         img = img[:, :, ::-1].transpose(2, 0, 1)  # BGR to RGB, to 3x416x416
         img = np.ascontiguousarray(img)
         img = torch.from_numpy(img).to(self.device)
@@ -111,65 +148,28 @@ class Angel:
         if img.ndimension() == 3:
             img = img.unsqueeze(0)
 
-        pred = self.model(img, augment=False)[0]
+        predictions = self.model(img)
 
-        # Apply NMS
-        classes = None
-        if self.opt["classes"]:
-            classes = []
-            for class_name in self.opt["classes"]:
-                classes.append(self.opt["classes"].index(class_name))
+        for i, prediction in enumerate(predictions):
+            det = torch.clone(prediction.boxes.xyxy)
 
-        pred = non_max_suppression(
-            pred,
-            self.opt["conf-thres"],
-            self.opt["iou-thres"],
-            classes=classes,
-            agnostic=False,
-        )
-
-        for i, det in enumerate(pred):
-            if len(det):
-                det[:, :4] = scale_coords(img.shape[2:], det[:, :4], img0.shape).round()
-                for *xyxy, conf, cls in reversed(det):
+            if len(predictions):
+                det[:, :4] = scale_coords(
+                    img.shape[2:], det[:, :4], img_hat.shape
+                ).round()
+                for xyxy in reversed(det):
                     yield int((xyxy[0].item() + int(xyxy[2].item())) / 2), int(
                         (xyxy[1].item() + int(xyxy[3].item())) / 2
                     )
 
 
 if __name__ == "__main__":
-    # example usage
-    ytf = Angel()
-    # run whenever you want to load the model
-    print("Loading model")
+    angel = Angel()
+    angel.setup()
 
-    ytf.setup()
+    img_path = os.getcwd() + "\gamer-gui\data\grass.png"
 
-    img_path = os.getcwd() + r"\gamer-gui\data\grass.png"
     img = cv2.imread(img_path)
 
-    # Create a list to store the yielded values
-    coordinates = list(ytf.predict(img))
-    coordinates_tuple = coordinates[0]
-
-    print(coordinates)
-    print(coordinates_tuple)
-
-    # draw a circle on the image
-    cv2.circle(img, coordinates_tuple, 2, (255, 255, 255), -1)
-
-    small = cv2.resize(img, (0, 0), fx=3, fy=3)
-
-    cv2.imshow("Image", small)
-    cv2.waitKey(0)
-
-    # top_left, bottom_right = ytf.predict(img)
-    # print(top_left, bottom_right)
-
-    # Now you can access the yielded values as a list of tuples
-    # for top_left, bottom_right in coordinates:
-    #     print("Top Left:", top_left)
-    #     print("Bottom Right:", bottom_right)
-
-    # top_left, bottom_right = ytf.predict(img)
-    # print(top_left, bottom_right)
+    predictions = list(angel.predict(img))
+    print(predictions)

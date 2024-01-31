@@ -1,0 +1,6 @@
+path: ./images/  # path to dataset (relative to 'gamer-gui')
+train: train/images  # train images (relative to 'path')
+val: valid/images  # val images (relative to 'path')
+
+names:
+  0: centeroid

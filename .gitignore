@@ -7,4 +7,7 @@ logs/*
 .venv/
 poetry.lock
 **.DS_Store
+gamer-gui/angel/images/*
+datasets/*
+gamer-gui/angel/runs/detect/*
 sandbox/*

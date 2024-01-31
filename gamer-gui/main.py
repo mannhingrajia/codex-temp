@@ -290,6 +290,9 @@ class GamerGui(QMainWindow):
         """When a gallery image is clicked, show the image in the main image area"""
         label: GalleryImage = self.ui.gallery.itemWidget(item)
 
+        # add a small delay to prevent double clicks
+        sleep(0.075)
+
         # tell other functions that we've picked this label
         self.picked_tl_label: GalleryImage = label
 
@@ -298,7 +301,9 @@ class GamerGui(QMainWindow):
 
         # frame is the image being predicted
         coordinates = list(self.angel.predict(frame))
-        coordinates_tuple = coordinates[0]
+
+        if len(coordinates) != 0:
+            coordinates_tuple = coordinates[0]
 
         # the image might not be filling the image_area, so compensate by doing some math
         viewport_size = self.ui.image_area.size()
@@ -306,14 +311,14 @@ class GamerGui(QMainWindow):
         x_offset = (viewport_size.width() - image_size[1]) // 2
         y_offset = (viewport_size.height() - image_size[0]) // 2
 
-        temp_img = copy.deepcopy(frame)
-        hsv = get_hsv_at_point(temp_img, x_offset, y_offset)
+        hsv = get_hsv_at_point(frame, x_offset, y_offset)
 
-        self.xy = coordinates_tuple
-        annotate_centroid(temp_img, self.xy, hsv, "centroid")
+        if len(coordinates) != 0:
+            self.xy = coordinates_tuple
+            annotate_centroid(frame, self.xy, hsv, "centroid")
 
-        self.ui.image_area.setPixmap(cv_image_to_pixmap(temp_img))
-        self.image = copy.deepcopy(temp_img)
+        self.ui.image_area.setPixmap(cv_image_to_pixmap(frame))
+        self.image = copy.deepcopy(frame)
 
     def big_picture_click_event(self, event):
         """
