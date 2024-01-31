@@ -8,22 +8,13 @@ services:
     volumes:
       - redis_data:/data
 
-  mercury:
-    build:
-      context: mercury/
-    env_file:
-      - .env
-    ports:
-      - "6000:6000"
-    environment:
-      redis_host: "redis"
-
   icarus-ws:
     build:
       context: icarus/
       dockerfile: Dockerfile-icarus-ws
     ports:
       - "5001:5001" # avoid 5000 because of MacOS control center
+      - "6000:6000"
 
   icarus-react:
     build:

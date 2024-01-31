@@ -91,16 +91,18 @@ class GroundSub:
                     ),
                 )
 
-            elif data_type == "state":
-                # if it's a state packet, set a simple variable in redis for Icarus to read (might be changed soon)
-                print("Received plane state")
-                state = data.get("state")
-                print(f"Setting PADA state to {state}")
-                if "dropped" in state.lower():
-                    self.pada_dropped = True
-                self.plane_state = state
+            # we don't really do state anymore
+            # elif data_type == "state":
+            #     # if it's a state packet, set a simple variable in redis for Icarus to read (might be changed soon)
+            #     print("Received plane state")
+            #     state = data.get("state")
+            #     print(f"Setting PADA state to {state}")
+            #     if "dropped" in state.lower():
+            #         self.pada_dropped = True
+            #     self.plane_state = state
 
             elif data_type == "gps":
+                continue  # getting gps from serial in gamer gui process
                 # if it's a gps packet, store it in a redis stream for gamer gui to fetch the gps that matches an image
                 # in log(n) time, and pubsub it to atlas to display the flight path (might change soon)
                 if gps_count % 10 == 0:

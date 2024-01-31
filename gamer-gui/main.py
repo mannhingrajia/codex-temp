@@ -16,6 +16,7 @@ import queue
 from pathlib import Path
 import multiprocessing
 import ctypes
+import platform
 
 # Third-party libraries
 import cv2
@@ -35,7 +36,7 @@ import redis
 
 # local imports
 from utils import gps, triangulation
-from utils.plane_pub import GroundToPlanePub
+import utils.plane_pub as plane_pub
 from utils.image_helper import (
     cv_image_to_pixmap,
     annotate_centroid,
@@ -44,8 +45,8 @@ from utils.image_helper import (
     get_hsv_at_point,
 )
 import utils.redis_helper as redis_helper
-
 from ui_gamergui import Ui_MainWindow
+from serial_radio import get_ports, select_serial_port, read_and_write_serial
 
 from angel.angel import Angel
 
@@ -71,11 +72,13 @@ class GamerGui(QMainWindow):
     center_predictions_sent_count = 0
     centroid_snapping = True
 
-    myappid = "ubcaerodesigntaskbaricon"  # arbitrary string
-    ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(myappid)
+    # doesn't exist unless on Windows
+    if platform.system() == "Windows":
+        myappid = "ubcaerodesigntaskbaricon"
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(myappid)
 
     def __init__(self, parent=None):
-        """Initialize Gamer GUI."""
+        """Initialize Gamer GUI"""
         super(GamerGui, self).__init__(parent=parent)
         self.setWindowFlag(Qt.FramelessWindowHint)  # deletes entire title bar
 
@@ -164,7 +167,11 @@ class GamerGui(QMainWindow):
         self.showFullScreen()  # fullscreen
         self.showMaximized()  # fullscreen
 
-        self.plane_pub = GroundToPlanePub()
+        # self.plane_pub = plane_pub.ServerGroundToPlanePub() # if publishing to server
+        self.plane_pub = plane_pub.SerialGroundToPlane(
+            self.redis
+        )  # if publishing to serial
+
         self.logger.info("GamerGUI initialized")
 
     def window_close(self):
@@ -685,6 +692,17 @@ class StagingImage(QLabel):
 
 
 if __name__ == "__main__":
+    # set up serial process to read flight data from plane, and send drop commands/lat long to plane
+    preset_port = "/dev/cu.usbserial-110"
+    serial_ports = get_ports()
+    serial_port = select_serial_port(serial_ports, preset_port=preset_port)
+    baud_rate = 57600
+    process = multiprocessing.Process(
+        target=read_and_write_serial, args=(serial_port, baud_rate)
+    )
+    process.start()
+
+    # gamer gui in main process
     app = QApplication(sys.argv)
     set_text_colour(app, "black")
     window = GamerGui()

@@ -1,10 +1,13 @@
-# class to create zmq connection with the plane, allowing us to send commands and change the plane's state
+# class to communicate with the plane, using zmq/server or serial, allowing us to send commands and change the plane's state
 import os
+import multiprocessing
+import json
 
 # just networking doesn't work for some reason
 from .networking import make_zmq_socket
 
 from dotenv import load_dotenv
+import redis
 
 # if running with test.py (--local or otherwise), we set remote_server with Popen instead of dotenv
 # this ensures test.py without local uses the remote server and test.py --local uses the local server,
@@ -17,7 +20,7 @@ ground_pub_port = 5558
 server_ip = "144.126.213.3"
 
 
-class GroundToPlanePub:
+class ServerGroundToPlanePub:
     def __init__(self):
         """
         Publish commands from ground to server to plane. If using remote server, connect to it, otherwise connect to
@@ -49,3 +52,32 @@ class GroundToPlanePub:
 
     def force_drop(self):
         self.ground_pub.send_json({"type": "force_drop"})
+
+
+class SerialGroundToPlane:
+    def __init__(self, redis_inst: redis.Redis):
+        """
+        Subscribe to serial commands from ground to plane. If using remote server, connect to it, otherwise connect to
+        localhost, where Docker server is listening.
+        """
+        self.redis = redis_inst
+
+    def send_dict(self, message):
+        self.redis.lpush("serial_send_queue", json.dumps(message))
+
+    def capture(self):
+        self.send_dict({"type": "capture"})
+
+    def set_state(self, state):
+        if state is None or state == "":
+            print("Invalid state")
+            return
+        self.send_dict({"type": "set_state", "state": state})
+
+    def set_target(self, latitude, longitude):
+        self.send_dict(
+            {"type": "set_target", "latitude": latitude, "longitude": longitude}
+        )
+
+    def force_drop(self):
+        self.send_dict({"type": "force_drop"})

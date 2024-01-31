@@ -8,9 +8,12 @@ const wss = new WebSocket.Server({ port: 5001 });
 let currentData = {};
 
 
-sock.connect("tcp://mercury:6000");
+sock.bindSync(`tcp://*:6000`, (err) => { // bind fails because we don't wait for bind or smth, bindSync works
+  if (err) throw err;
+  console.log(`ZeroMQ publisher bound to port 6000`);
+});
 sock.subscribe("");
-console.log("Subscriber connected to port 6000");
+console.log("Subscriber bound to port 6000");
 
 sock.on('message', function(message) {
     try {
