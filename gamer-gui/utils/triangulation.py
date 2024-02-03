@@ -3,6 +3,7 @@ Old X algorithm method with Pygeodesy calculating the intersection. Found to be 
 noise in bearing. Going to be replaced eventually, but kept for now.
 
 """
+
 import pygeodesy.sphericalNvector
 
 

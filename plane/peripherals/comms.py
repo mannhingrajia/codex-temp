@@ -2,6 +2,7 @@
 Probably read our ZMQ docs if anything doesn't make sense:
 https://docs.google.com/document/d/1J_Gdc7iPWV1LekobKUTpKMzVt-vNSunPHbohVICuwz4/edit
 """
+
 import time
 import logging
 from threading import Thread

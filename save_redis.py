@@ -1,4 +1,5 @@
 """Save gps stream and target_prediction hash data from Redis to csv file."""
+
 import redis
 
 import csv
