@@ -4,7 +4,7 @@ import multiprocessing
 import json
 
 # just networking doesn't work for some reason
-from .networking import make_zmq_socket
+from ubcaerodesign.networking import make_zmq_socket
 
 from dotenv import load_dotenv
 import redis
