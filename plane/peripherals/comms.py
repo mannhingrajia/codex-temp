@@ -2,6 +2,7 @@
 Probably read our ZMQ docs if anything doesn't make sense:
 https://docs.google.com/document/d/1J_Gdc7iPWV1LekobKUTpKMzVt-vNSunPHbohVICuwz4/edit
 """
+
 import time
 import logging
 from threading import Thread
@@ -15,7 +16,7 @@ from utilities.config import Config
 
 # python doesn't allow relative imports in scripts that are run directly, only in modules, so do this path hack
 sys.path.append(str(Path(__file__).resolve().parent.parent.parent))
-from helpers.networking import make_zmq_socket
+from ubcaerodesign.networking import make_zmq_socket
 
 
 class PlanePub:

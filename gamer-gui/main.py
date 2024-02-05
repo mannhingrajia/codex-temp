@@ -3,6 +3,7 @@ Main file for the Gamer GUI. This is the file that should be run to start the GU
 Currently it is a mishmash of plane controls and the actual meat of the GraphX algorithm, allowing the user to
 select the centroid of targets to send to some algorithm.
 """
+
 # Python built-ins
 import copy
 import datetime
