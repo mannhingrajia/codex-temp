@@ -3,7 +3,7 @@ import time
 import json
 import os
 
-from utils.networking import make_zmq_socket
+from ubcaerodesign.networking import make_zmq_socket
 
 
 def read_images(server_ip, ground_sub_port):

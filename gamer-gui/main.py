@@ -53,6 +53,8 @@ from angel.angel import Angel
 
 from server_image_reader import read_images
 
+from ubcaerodesign.loggingconfig import logging_config
+
 
 class GamerGui(QMainWindow):
     """Main application code"""
@@ -188,20 +190,19 @@ class GamerGui(QMainWindow):
         if not logs_dir.exists():
             logs_dir.mkdir()
 
-        log_path = logs_dir / (
+        log_file = logs_dir / (
             datetime.datetime.now().strftime("%m-%d-%Y, %H_%M_%S") + ".log"
         )
 
         # initialize logging to log to log file, stdout, and the log area of ui
-        logging.basicConfig(
-            level=logging.INFO,
-            format="%(asctime)s [%(levelname)s] %(message)s",
-            handlers=[
-                logging.FileHandler(log_path),
-                logging.StreamHandler(),
-                QPlainTextEditLogger(self.ui.logging_scroll_container),
-            ],
+        # logging_config(log_level,log_file,log_stream,add_handler)
+        logging_config(
+            logging.INFO,
+            log_file,
+            sys.stderr,
+            QPlainTextEditLogger(self.ui.logging_scroll_container),
         )
+
         return logging.getLogger()
 
     # the principal functions below are laid out somewhat in the order in which images go through Gamer GUI
