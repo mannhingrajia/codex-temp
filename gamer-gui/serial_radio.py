@@ -11,9 +11,9 @@ import serial
 import redis
 import serial.tools.list_ports
 
-from utils.networking import make_zmq_socket
+from ubcaerodesign.networking import make_zmq_socket
 
-gps_keys = ["altitude", "latitude", "longitude", "bearing"]
+gps_keys = ["alt", "lat", "long"]
 
 
 def get_ports():
@@ -111,10 +111,10 @@ def parse_serial_data(serial_data, logger):
     try:
         # check that all the keys we need are present (kind of unnecessary, maybe nice to guarantee the output though)
         data_dict = {key: data[key] for key in gps_keys}
-        timestamp = data.get("timestamp")
+        timestamp = data.get("time")
         if timestamp is None:
             # gps data should come with a timestamp, but worst case we just use the computer's time
-            data_dict["timestamp"] = round(time.time() * 1000)
+            data_dict["time"] = round(time.time() * 1000)
     except KeyError as e:
         logger.warning(f"Bad data (GPS Key missing): {e}")
         return None
@@ -171,14 +171,14 @@ def read_and_write_serial(serial_port, baud_rate):
             continue
 
         received_count += 1
-        if received_count % 10 == 0:
+        if received_count % 100 == 0:
             logger.info(f"Received serial data: {data_dict}")
 
         # add gps data to the stream for gamer gui to read when running graphx algorithm
-        redis_inst.xadd("gps", data_dict, id=data_dict["timestamp"])
+        redis_inst.xadd("gps", data_dict, id=data_dict["time"])
 
         # publish altitude, pada altitude, pada_dropped to icarus via zmq
-        altitude = data_dict.get("altitude")
+        altitude = data_dict.get("alt")
         if pada_dropped and pada_altitude_locked is None:
             # the first time we know pada_dropped is true, lock the altitude
             pada_altitude_locked = altitude

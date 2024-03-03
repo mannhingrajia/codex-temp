@@ -23,5 +23,27 @@ services:
     ports:
       - "3000:3000"
 
+  minnie-react:
+      build:
+        context: minnie/
+        dockerfile: Dockerfile-minnie-react
+      ports:
+        - "3001:3001"
+      volumes:
+        - minnie-shared-data:/app/build
+      env_file:
+        - ./minnie/.env
+
+  minnie-ws:
+    build:
+      context: minnie/
+      dockerfile: Dockerfile-minnie-ws
+    ports:
+      - "6001:6001"
+      - "6002:6002"
+    volumes:
+        - minnie-shared-data:/app/build
+
 volumes:
   redis_data:
+  minnie-shared-data:

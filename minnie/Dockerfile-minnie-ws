@@ -1,0 +1,13 @@
+# Dockerfile-test-app
+FROM node:14
+WORKDIR /app
+
+# copy package.json and package-lock.json first to avoid re-running npm install on every code change
+COPY package.json .
+COPY package-lock.json .
+
+RUN npm install
+COPY . .
+RUN npm run build
+
+CMD ["node", "server.js"]

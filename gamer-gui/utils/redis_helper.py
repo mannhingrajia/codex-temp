@@ -26,15 +26,13 @@ class GGuiRedis(redis.Redis):
             upper_timestamp[:-2]
         )
         # get latitude, longitude, bearing from the data
-        lower_lat, lower_long, lower_bearing = (
-            float(lower_data.get("latitude")),
-            float(lower_data.get("longitude")),
-            float(lower_data.get("bearing")),
+        lower_lat, lower_long = (
+            float(lower_data.get("lat")),
+            float(lower_data.get("long")),
         )
-        upper_lat, upper_long, upper_bearing = (
-            float(upper_data.get("latitude")),
-            float(upper_data.get("longitude")),
-            float(upper_data.get("bearing")),
+        upper_lat, upper_long = (
+            float(upper_data.get("lat")),
+            float(upper_data.get("long")),
         )
         # interpolate between the two points using timestamp
         lat = lower_lat + (upper_lat - lower_lat) * (timestamp - lower_timestamp) / (
@@ -43,10 +41,7 @@ class GGuiRedis(redis.Redis):
         long = lower_long + (upper_long - lower_long) * (
             timestamp - lower_timestamp
         ) / (upper_timestamp - lower_timestamp)
-        bearing = lower_bearing + (upper_bearing - lower_bearing) * (
-            timestamp - lower_timestamp
-        ) / (upper_timestamp - lower_timestamp)
-        return lat, long, bearing
+        return lat, long
 
     def get_prediction_lat_long_from_redis(self, key):
         """

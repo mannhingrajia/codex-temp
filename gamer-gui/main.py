@@ -18,6 +18,7 @@ from pathlib import Path
 import multiprocessing
 import ctypes
 import platform
+import argparse
 
 # Third-party libraries
 import cv2
@@ -34,10 +35,13 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtGui import QPixmap, QMouseEvent
 import redis
+from PIL import Image
+import io
+import base64
 
 # local imports
-from utils import gps, triangulation
 import utils.plane_pub as plane_pub
+from utils import gps, graphX
 from utils.image_helper import (
     cv_image_to_pixmap,
     annotate_centroid,
@@ -46,6 +50,8 @@ from utils.image_helper import (
     get_hsv_at_point,
 )
 import utils.redis_helper as redis_helper
+from ubcaerodesign.networking import make_zmq_socket
+
 from ui_gamergui import Ui_MainWindow
 from serial_radio import get_ports, select_serial_port, read_and_write_serial
 
@@ -84,9 +90,6 @@ class GamerGui(QMainWindow):
         self.setWindowFlag(Qt.FramelessWindowHint)  # deletes entire title bar
 
         self.window_title = QLabel("UBC AeroDesign Gamer GUI", self)
-
-        # window styling
-        self.setWindowIcon(QtGui.QIcon("gamer-gui/assets/logo.png"))
 
         # angel set-up
         self.angel = Angel()
@@ -151,22 +154,25 @@ class GamerGui(QMainWindow):
             self.logger.error("Could not connect to redis. Is it running?")
             sys.exit(1)
 
+        # make minnie publisher server
+        try:
+            self.minnie_pub = make_zmq_socket(
+                "127.0.0.1", 6001, "gamer-gui-minnie", "connect", "pub"
+            )
+            self.logger.info("Connected to minnie")
+        except Exception as e:
+            self.logger.error(f"Could not connect to minnie: {e}")
         # read images from redis and put them in threadsafe queue
         img_read_thread = Thread(target=self.read_images_to_buffer, daemon=True)
         img_read_thread.start()
-
-        process = multiprocessing.Process(
-            target=read_images, args=("144.126.213.3", 5557)
-        )
-        process.start()
 
         # take them out at a slower rate and put them in the gallery
         gallery_filling_thread = Thread(
             target=self.read_images_from_buffer, daemon=True
         )
         gallery_filling_thread.start()
-        self.showFullScreen()  # fullscreen
-        self.showMaximized()  # fullscreen
+        self.showNormal()  # if we're fullscreen, popups from image stitching won't show properly
+        self.showMaximized()  # fill screen, allow opencv popup
 
         # self.plane_pub = plane_pub.ServerGroundToPlanePub() # if publishing to server
         self.plane_pub = plane_pub.SerialGroundToPlane(
@@ -177,6 +183,7 @@ class GamerGui(QMainWindow):
 
     def window_close(self):
         self.close()
+        sys.exit(0)
 
     def window_minimize(self):
         self.showMinimized()
@@ -301,23 +308,23 @@ class GamerGui(QMainWindow):
         frame = label.frame_medium
 
         # frame is the image being predicted
-        coordinates = list(self.angel.predict(frame))
+        # coordinates = list(self.angel.predict(frame))
 
-        if len(coordinates) != 0:
-            coordinates_tuple = coordinates[0]
-
-        # the image might not be filling the image_area, so compensate by doing some math
-        viewport_size = self.ui.image_area.size()
-        image_size = frame.shape
-        x_offset = (viewport_size.width() - image_size[1]) // 2
-        y_offset = (viewport_size.height() - image_size[0]) // 2
-
-        hsv = get_hsv_at_point(frame, x_offset, y_offset)
-
-        if len(coordinates) != 0:
-            self.xy = coordinates_tuple
-            annotate_centroid(frame, self.xy, hsv, "centroid")
-
+        # if len(coordinates) != 0:
+        #     coordinates_tuple = coordinates[0]
+        #
+        # # the image might not be filling the image_area, so compensate by doing some math
+        # viewport_size = self.ui.image_area.size()
+        # image_size = frame.shape
+        # x_offset = (viewport_size.width() - image_size[1]) // 2
+        # y_offset = (viewport_size.height() - image_size[0]) // 2
+        #
+        # hsv = get_hsv_at_point(frame, x_offset, y_offset)
+        #
+        # if len(coordinates) != 0:
+        #     self.xy = coordinates_tuple
+        #     annotate_centroid(frame, self.xy, hsv, "centroid")
+        #
         self.ui.image_area.setPixmap(cv_image_to_pixmap(frame))
         self.image = copy.deepcopy(frame)
 
@@ -370,28 +377,15 @@ class GamerGui(QMainWindow):
         # 1. get the timestamp to pass through to the StagingImage
         label: GalleryImage = self.picked_tl_label
         picked_timestamp = label.timestamp
+        frame_medium = label.frame_medium
 
-        # 2. get the angle of the centroid to the center to give to StagingImage
-        image_center = (
-            label.frame_medium.shape[1] // 2,
-            label.frame_medium.shape[0] // 2,
-        )
-        # numpy arrays have lower numbers at the top in the y direction, we have to convert to cartesian coords
-        image_height = label.frame_medium.shape[0]
-        grid_converted_y = image_height - self.xy[1]
-        grid_converted_x = self.xy[0]
-        ydiff = grid_converted_y - image_center[1]
-        xdiff = grid_converted_x - image_center[0]
-        angle = degrees(atan2(ydiff, xdiff))
-        self.logger.info(
-            f"Centroid: ({grid_converted_x}, {grid_converted_y}),  image center: {image_center}, angle: {angle}"
-        )
-
-        # 3. get the hex code of the colour of the centroid to give to StagingImage
+        # 2. get the hex code of the colour of the centroid to give to StagingImage
         hsv = get_hex_at_point(label.frame_medium, *self.xy)
 
-        # make the staging image, supply it with the timestamp, angle, image and add it to the staging area
-        new_label = StagingImage(picked_timestamp, angle, hsv)
+        centroid_coords = self.xy
+
+        # 3. make a staging image with all the data and add it to the staging area
+        new_label = StagingImage(picked_timestamp, hsv, centroid_coords, frame_medium)
         frame_small = cv2.resize(
             self.image, dsize=(382, 216)
         )  # self.image has the centroid drawn on it, label.frame_medium does not
@@ -416,45 +410,58 @@ class GamerGui(QMainWindow):
 
     def commit_staged_images(self):
         """
-        Gets the angle and timestamp of the two images in the staging area, fetches the flight data from Redis
-        using the timestamp, and then runs the x algorithm and finally publishes to Redis. Should be replaced when
-        GraphX is done.
+        Gets timestamps of the two images in the staging area, fetches the flight data from Redis
+        using the timestamp, and then runs the graphX algorithm, adds target to redis, publishes to Minnie for verification.
         """
         if self.ui.staging_area.count() != 2:
             self.logger.info(
                 "Wrong number of images in staging area to run the X algorithm"
             )
             return
+        self.logger.info("Creating composite image...")
         widget1: StagingImage = self.ui.staging_area.itemAt(0).widget()
         widget2: StagingImage = self.ui.staging_area.itemAt(1).widget()
-        angle1, timestamp1 = widget1.angle, widget1.timestamp
-        angle2, timestamp2 = widget2.angle, widget2.timestamp
-        self.logger.debug(
-            f"Angle, timestamp for images 1 and 2: {angle1}, {timestamp1}, {angle2}, {timestamp2}"
-        )
-        lat1, long1, bearing1 = self.redis.get_gps_data_from_timestamp(timestamp1)
-        lat2, long2, bearing2 = self.redis.get_gps_data_from_timestamp(timestamp2)
-        self.logger.debug(
-            f"Lat, long, bearing for images 1 and 2: {lat1}, {long1}, {bearing1}, {lat2}, {long2}, {bearing2}"
-        )
-        # convert the angle from usual four quadrant to 0 at the top,
-        #  90 at the right, -90 at the left, -180 or 180 at the bottom so it can just be added to the bearing
-        useful_angle1 = -angle1 + 90
-        useful_angle2 = -angle2 + 90
 
-        bearing_1_total = (bearing1 + useful_angle1) % 360
-        bearing_2_total = (bearing2 + useful_angle2) % 360
+        frame1 = widget1.original_frame
+        frame2 = widget2.original_frame
+        timestamp1 = widget1.timestamp
+        timestamp2 = widget2.timestamp
 
-        # run the triangulation using the data
-        intersect = triangulation.intersection_point(
-            (lat1, long1), bearing_1_total, (lat2, long2), bearing_2_total
+        self.logger.info(f"timestamp for images 1 and 2: {timestamp1}, {timestamp2}")
+        lat1, long1 = self.redis.get_gps_data_from_timestamp(timestamp1)
+        lat2, long2 = self.redis.get_gps_data_from_timestamp(timestamp2)
+
+        self.logger.info(
+            f"Lat, long for images 1 and 2: {lat1}, {long1}, {lat2}, {long2}"
         )
-        lat = intersect.lat
-        long = intersect.lon
+
+        # image stitcher called here to get the stitched image to send to minnie for verification
+        img_stitcher = ImageStitcherApp(frame1, frame2, self.logger)
+        img_1_center = img_stitcher.img1_center_xy
+        img_2_center = img_stitcher.img2_center_xy
+        centroid_center = img_stitcher.target_centroid_xy
+        stitched_image = img_stitcher.stitched_image
+
+        reference_point1 = {
+            "gps": [lat1, long1],
+            "pixel": [img_1_center[0], img_1_center[1]],
+        }
+        reference_point2 = {
+            "gps": [lat2, long2],
+            "pixel": [img_2_center[0], img_2_center[1]],
+        }
+        unknown_point = {
+            "gps": [None, None],
+            "pixel": [centroid_center[0], centroid_center[1]],
+        }
+
+        lat, long = graphX.calculate_unknown_gps_point(
+            reference_point1, reference_point2, unknown_point
+        )
         target_name = f"g{self.predictions_sent_count}"
-        self.logger.info(f"Prediction {target_name}: {intersect}")
+        self.logger.info(f"Prediction {target_name}: {[lat, long]}")
         if not gps.gps_make_sense(lat, long):
-            self.logger.warning(f"Intersect {intersect} is not sensible!")
+            self.logger.warning(f"Prediction {[lat, long]} is not sensible!")
         lat, long = gps.lat_long_to_degrees_e7(lat, long)
         prediction_dict = {
             "lat": lat,
@@ -466,6 +473,58 @@ class GamerGui(QMainWindow):
         self.redis.publish("target_prediction", json.dumps(prediction_dict))
         self.redis.hset("target_prediction", target_name, json.dumps(prediction_dict))
         self.predictions_sent_count += 1
+
+        # convert to PIL image
+        byte_arr = io.BytesIO()
+        stitched_image_pil = cv2.cvtColor(stitched_image, cv2.COLOR_BGR2RGB)
+        stitched_image_pil = Image.fromarray(stitched_image_pil)
+        width, height = stitched_image_pil.size
+        stitched_image_pil.save(byte_arr, format="PNG")
+        base64_image = base64.b64encode(byte_arr.getvalue()).decode("utf-8")
+
+        top_left = {"gps": [None, None], "pixel": [0, height]}
+        bottom_left = {"gps": [None, None], "pixel": [0, 0]}
+        top_right = {"gps": [None, None], "pixel": [width, height]}
+
+        top_left["gps"] = graphX.calculate_unknown_gps_point(
+            reference_point1, reference_point2, top_left
+        )
+        bottom_left["gps"] = graphX.calculate_unknown_gps_point(
+            reference_point1, reference_point2, bottom_left
+        )
+        top_right["gps"] = graphX.calculate_unknown_gps_point(
+            reference_point1, reference_point2, top_right
+        )
+        data = [
+            {
+                "type": "reference_point1",
+                "gps_lat": reference_point1["gps"][0],
+                "gps_long": reference_point1["gps"][1],
+            },
+            {
+                "type": "reference_point2",
+                "gps_lat": reference_point2["gps"][0],
+                "gps_long": reference_point2["gps"][1],
+            },
+            {
+                "type": "top_left",
+                "gps_lat": top_left["gps"][0],
+                "gps_long": top_left["gps"][1],
+            },
+            {
+                "type": "bottom_left",
+                "gps_lat": bottom_left["gps"][0],
+                "gps_long": bottom_left["gps"][1],
+            },
+            {
+                "type": "top_right",
+                "gps_lat": top_right["gps"][0],
+                "gps_long": top_right["gps"][1],
+            },
+            {"type": "composite_image", "image": base64_image},
+        ]
+        self.minnie_pub.send_json(data)
+        self.logger.info("Sent data to minnie")
 
     def check_force_drop(self, value):
         if value == self.ui.force_drop_slider.maximum():
@@ -690,27 +749,164 @@ class StagingImage(QLabel):
     Should store the required information to pass to the x algorithm. This requirement may change.
     """
 
-    def __init__(self, timestamp, angle, colour):
+    def __init__(self, timestamp, colour, centroid, original_frame):
         super().__init__()
         self.timestamp = timestamp
-        self.angle = angle
         self.colour = colour
+        self.centroid = centroid
+        self.original_frame = original_frame
+
+
+class ImageStitcherApp:
+    """
+    Class to stitch two images and allow the user to click on the centroid.
+    """
+
+    def __init__(self, img_1: np.array, img_2: np.array, logger: logging.Logger):
+        self.logger = logger
+        self.img_1 = img_1.copy()
+        self.img_2 = img_2.copy()
+        self.stitched_image = None
+        self.img1_center_xy = None
+        self.img2_center_xy = None
+        self.target_centroid_xy = None
+        self.window_name = "Image Stitcher, Click Centroid and Enter"
+        self.stitch_images_and_find_centers(img_1, img_2)
+        cv2.namedWindow(self.window_name)
+        cv2.setMouseCallback(self.window_name, self.mouse_callback)
+        while True:
+            # Display the image with the dot
+            image_to_display = self.stitched_image.copy()
+
+            if self.target_centroid_xy is not None:
+                cv2.circle(
+                    image_to_display, self.target_centroid_xy, 5, (0, 255, 0), -1
+                )  # Draw a green dot
+            image_to_display = cv2.cvtColor(image_to_display, cv2.COLOR_RGB2BGR)
+            cv2.imshow(self.window_name, image_to_display)
+
+            # Check for 's' key press to break the loop
+            key = cv2.waitKey(1) & 0xFF
+            # enter key exits image, but only if we've clicked a center
+            if key == 13 and self.target_centroid_xy is not None:
+                break
+
+        cv2.destroyAllWindows()
+
+    def stitch_images_and_find_centers(self, image1, image2):
+        image1_gray = cv2.cvtColor(image1, cv2.COLOR_BGR2GRAY)
+        image2_gray = cv2.cvtColor(image2, cv2.COLOR_BGR2GRAY)
+        # back to colour so we can add coloured dots
+        image1 = cv2.cvtColor(image1_gray, cv2.COLOR_GRAY2BGR)
+        image2 = cv2.cvtColor(image2_gray, cv2.COLOR_GRAY2BGR)
+        h1, w1 = image1.shape[:2]
+        h2, w2 = image2.shape[:2]
+        image1[round(h1 / 2), round(w1 / 2)] = (0, 0, 255)  # red dot for image 1
+        image2[round(h2 / 2), round(w2 / 2)] = (255, 0, 0)  # blue dot for image 2
+
+        stitcher = cv2.Stitcher.create(mode=1)
+        (status, output) = stitcher.stitch([image1, image2])
+        (status2, output2) = stitcher.stitch([image2, image1])
+
+        if status != cv2.STITCHER_OK and status2 != cv2.STITCHER_OK:
+            self.logger.info("Stitching failed")
+            return
+        else:
+            self.logger.info(f"Stitching passed: {status == 0}, {status2 == 0}")
+
+        self.stitched_image = output
+
+        # Get the height and width of the image
+        if output is not None:
+            out_height, out_width = output.shape[:2]
+            # Iterate through all pixels
+            for y in range(out_height):
+                for x in range(out_width):
+                    b, g, r = output[y, x]
+
+                    if r >= 200 and g <= 50 and b <= 50:
+                        self.img1_center_xy = (x, out_height - y)
+                    # Check if the pixel is blue
+                    if r <= 50 and g <= 50 and b >= 200:
+                        self.img2_center_xy = (x, out_height - y)
+
+        if output2 is not None:
+            out_height2, out_width2 = output2.shape[:2]
+            for y in range(out_height2):
+                for x in range(out_width2):
+                    b, g, r = output2[y, x]
+                    if r >= 200 and g <= 50 and b <= 50:
+                        self.img1_center_xy = (x, out_height2 - y)
+                    # Check if the pixel is blue
+                    if r <= 50 and g <= 50 and b >= 200:
+                        self.img2_center_xy = (x, out_height2 - y)
+
+        if self.img1_center_xy is not None and self.img2_center_xy is not None:
+            self.logger.info(
+                f"Centers found: {self.img1_center_xy}, {self.img2_center_xy}"
+            )
+        else:
+            self.logger.info(
+                f"Centers not found: {self.img1_center_xy}, {self.img2_center_xy}"
+            )
+
+    def mouse_callback(self, event, x, y, flags, param):
+        if event == cv2.EVENT_LBUTTONDOWN:
+            self.target_centroid_xy = (x, y)
 
 
 if __name__ == "__main__":
-    # set up serial process to read flight data from plane, and send drop commands/lat long to plane
-    preset_port = "/dev/cu.usbserial-110"
-    serial_ports = get_ports()
-    serial_port = select_serial_port(serial_ports, preset_port=preset_port)
-    baud_rate = 57600
-    process = multiprocessing.Process(
-        target=read_and_write_serial, args=(serial_port, baud_rate)
+    # check argparse for --test flag
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--test", action="store_true", help="Run gamer gui without reading from serial"
     )
-    process.start()
+    args = parser.parse_args()
+
+    # set up serial process to read flight data from plane, and send drop commands/lat long to plane
+    if args.test:
+        # if we run in testing mode, we add flight data to redis directly (instead of reading over serial), but
+        # still publish images over the server
+        from ground_truth_data_emitter import publish_images_and_flight_data
+
+        # check if ground_truth_dataset folder exists and has images
+        data_path = Path(__file__).resolve().parent / "data" / "ground_truth_dataset"
+        if not data_path.is_dir() or len(list(data_path.glob("*.JPG"))) == 0:
+            print(
+                f"No ground truth dataset found at {data_path}, please download all the images from\n"
+                "https://drive.google.com/drive/folders/1rzYaf2xMA5ZJre6G3uIrMFc-7DKYdJcv?usp=drive_link\n"
+                "to codex/gamer-gui/data/ground_truth_dataset/ and try again."
+            )
+            sys.exit(1)
+
+        ground_truth_emitter = multiprocessing.Process(
+            target=publish_images_and_flight_data, args=(True,), daemon=True
+        )
+        ground_truth_emitter.start()
+    else:
+        # if not in testing mode, we need to read flight data via serial
+        preset_port = "/dev/cu.usbserial-110"
+        serial_ports = get_ports()
+        serial_port = select_serial_port(serial_ports, preset_port=preset_port)
+        baud_rate = 57600
+        data_process = multiprocessing.Process(
+            target=read_and_write_serial, args=(serial_port, baud_rate), daemon=True
+        )
+        data_process.start()
+
+    # read images from the server, regardless of whether we're in test mode
+    image_process = multiprocessing.Process(
+        target=read_images, args=("144.126.213.3", 5557), daemon=True
+    )
+    image_process.start()
 
     # gamer gui in main process
     app = QApplication(sys.argv)
     set_text_colour(app, "black")
+    # important: set app icon :)
+    icon_path = Path(__file__).parent.resolve() / "assets" / "logo.png"
+    icon_px = QPixmap(str(icon_path))
+    app.setWindowIcon(icon_px)
     window = GamerGui()
     window.show()
     sys.exit(app.exec())

@@ -33,7 +33,7 @@ def run_and_wait(command, env=None):
 
 
 def post_script_tasks():
-    run_and_wait("docker compose stop")
+    run_and_wait("docker compose down -v")
 
 
 if __name__ == "__main__":
@@ -53,16 +53,16 @@ if __name__ == "__main__":
     else:
         docker = "docker compose up --build -d"
         env["remote_server"] = "True"
-    plane = "python plane/plane.py"
-    gamergui = "python gamer-gui/main.py"
+    gamergui = "python gamer-gui/main.py --test"
     icarus_url = "http://localhost:3000/"
+    minnie_url = "http://localhost:3001/"
 
     atexit.register(post_script_tasks)
 
     run_and_wait(docker, env=env)
-    time.sleep(5)
+    time.sleep(8)
     webbrowser.open(icarus_url)
-    subprocess.Popen(plane, shell=True, env=env)
+    webbrowser.open(minnie_url)
     time.sleep(3)
     subprocess.Popen(gamergui, shell=True, env=env)
 

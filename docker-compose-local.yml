@@ -9,23 +9,13 @@ services:
     volumes:
       - redis_data:/data
 
-  mercury:
-    build:
-      context: mercury/
-    ports:
-      - "6000:6000"
-    environment:
-      redis_host: "redis"
-      remote_server: "false"
-    depends_on:
-      - server
-
   icarus-ws:
     build:
       context: icarus/
       dockerfile: Dockerfile-icarus-ws
     ports:
       - "5001:5001" # avoid 5000 because of MacOS control center
+      - "6000:6000"
 
   icarus-react:
     build:
@@ -33,6 +23,27 @@ services:
       dockerfile: Dockerfile-icarus-react
     ports:
       - "3000:3000"
+
+  minnie-react:
+    build:
+      context: minnie/
+      dockerfile: Dockerfile-minnie-react
+    ports:
+      - "3001:3001"
+    volumes:
+      - minnie-shared-data:/app/build
+    env_file:
+      - ./minnie/.env
+
+  minnie-ws:
+    build:
+      context: minnie/
+      dockerfile: Dockerfile-minnie-ws
+    ports:
+      - "6001:6001"
+      - "6002:6002"
+    volumes:
+      - minnie-shared-data:/app/build
 
   server: # run the server locally instead of using the remote one
     build:
@@ -48,3 +59,5 @@ services:
 
 volumes:
   redis_data:
+  minnie-shared-data:
+

@@ -3,7 +3,7 @@ import time
 import json
 import os
 
-from utils.networking import make_zmq_socket
+from ubcaerodesign.networking import make_zmq_socket
 
 
 def read_images(server_ip, ground_sub_port):
@@ -31,7 +31,7 @@ def read_images(server_ip, ground_sub_port):
 
         if data_type == "img":
             # if it's an img packet, use redis to pubsub it to ggui
-            if img_count % 10 == 0:
+            if img_count % 100 == 0:
                 print(f"Received image {img_count}")
             img_count += 1
             redis_inst.publish(

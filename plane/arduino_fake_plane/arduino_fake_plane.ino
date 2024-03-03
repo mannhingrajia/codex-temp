@@ -32,11 +32,11 @@ void loop() {
   // Write fake flight data over Serial
   float timeSec = millis() / (float)1000;
 
-  Serial.print("{\"type\": \"gps\", \"altitude\": ");
+  Serial.print("{\"type\": \"gps\", \"alt\": ");
   Serial.print(20.55 + sin(timeSec), 4);
-  Serial.print(", \"latitude\": 50.67, \"longitude\": ");
+  Serial.print(", \"lat\": 50.67, \"long\": ");
   Serial.print(-120.325 + 0.005 * cos(timeSec + 0.5), 8);
-  Serial.print(", \"bearing\": 10}\n");
+  Serial.print("}\n");
 
   // Check for incoming data on serial
   checkSerial();
