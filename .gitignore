@@ -11,3 +11,5 @@ datasets/*
 gamer-gui/angel/runs/detect/*
 sandbox/*
 **.jpg
+**.pt
+runs**
