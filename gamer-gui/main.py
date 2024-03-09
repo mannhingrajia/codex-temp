@@ -434,7 +434,11 @@ class GamerGui(QMainWindow):
         self.logger.info(
             f"Lat, long for images 1 and 2: {lat1}, {long1}, {lat2}, {long2}"
         )
-
+        if lat1 is None or lat2 is None:
+            self.logger.warning(
+                "No GPS data found for one or both of the timestamps, can't run the X algorithm"
+            )
+            return
         # image stitcher called here to get the stitched image to send to minnie for verification
         img_stitcher = ImageStitcherApp(frame1, frame2, self.logger)
         img_1_center = img_stitcher.img1_center_xy
@@ -545,7 +549,10 @@ class GamerGui(QMainWindow):
             self.logger.warning("No image is chosen!")
             return
         timestamp = tl_label.timestamp
-        lat, long_, bearing = self.redis.get_gps_data_from_timestamp(timestamp)
+        lat, long_ = self.redis.get_gps_data_from_timestamp(timestamp)
+        if lat is None:
+            self.logger.warning(f"No GPS data found for timestamp: {timestamp}!")
+            return
         target_name = f"k{self.center_predictions_sent_count}"
         prediction_dict = {
             "lat": lat,

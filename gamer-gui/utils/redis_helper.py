@@ -26,14 +26,17 @@ class GGuiRedis(redis.Redis):
             upper_timestamp[:-2]
         )
         # get latitude, longitude, bearing from the data
-        lower_lat, lower_long = (
-            float(lower_data.get("lat")),
-            float(lower_data.get("long")),
-        )
-        upper_lat, upper_long = (
-            float(upper_data.get("lat")),
-            float(upper_data.get("long")),
-        )
+        try:
+            lower_lat, lower_long = (
+                float(lower_data.get("lat")),
+                float(lower_data.get("long")),
+            )
+            upper_lat, upper_long = (
+                float(upper_data.get("lat")),
+                float(upper_data.get("long")),
+            )
+        except TypeError:  # happens when some of the data is None
+            return None, None
         # interpolate between the two points using timestamp
         lat = lower_lat + (upper_lat - lower_lat) * (timestamp - lower_timestamp) / (
             upper_timestamp - lower_timestamp
