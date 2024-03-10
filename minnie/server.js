@@ -21,8 +21,8 @@ sock.on('message', function(message) {
     try {
         count += 1;
         currentData = JSON.parse(message);
-        const image_count = { type: 'image_count', value: count };
-        currentData.push(image_count);
+        const image_count = {"image_count": count};
+        currentData.image_count = count;
         wss.clients.forEach(function each(client) {
             if (client.readyState === WebSocket.OPEN) {
                 client.send(JSON.stringify(currentData));
@@ -30,8 +30,7 @@ sock.on('message', function(message) {
         });
 
         const fs = require('fs');
-        const imageObject = currentData.find(item => item.type === 'composite_image');
-        const image_rcvd = Buffer.from(imageObject.image, 'base64');
+        const image_rcvd = Buffer.from(currentData.composite_image, 'base64');
         const filename = `build/input${count}.png`;
         fs.writeFile(filename, image_rcvd, function(err) {
           if (err) {
@@ -40,7 +39,7 @@ sock.on('message', function(message) {
             console.log('Image saved');
           }
         });
-        currentData = currentData.filter(item => item.type !== 'composite_image'); // Remove the "composite_image" object
+        delete currentData.composite_image;
         console.log(currentData);
     } catch (error) {
         console.error('Error parsing ZMQ message:', error);

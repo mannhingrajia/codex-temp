@@ -37,21 +37,14 @@ const LeafletMap = () => {
       socket.onmessage = (event) => {
         console.log('Received data from websocket');
         const imagedata = JSON.parse(event.data);
-        const referencePoint1 = imagedata.find((item) => item.type === 'reference_point1');
-        const referencePoint2 = imagedata.find((item) => item.type === 'reference_point2');
-        const topLeft = imagedata.find((item) => item.type === 'top_left');
-        const bottomLeft = imagedata.find((item) => item.type === 'bottom_left');
-        const topRight = imagedata.find((item) => item.type === 'top_right');
-        const imageCountObject = imagedata.find((item) => item.type === 'image_count');
-
         setImageData((prevData) => ({
           ...prevData,
-          red_gps: [referencePoint1.gps_lat, referencePoint1.gps_long],
-          blue_gps: [referencePoint2.gps_lat, referencePoint2.gps_long],
-          topleft: L.latLng(topLeft.gps_lat, topLeft.gps_long),
-          topright: L.latLng(topRight.gps_lat, topRight.gps_long),
-          bottomleft: L.latLng(bottomLeft.gps_lat, bottomLeft.gps_long),
-          image_count: imageCountObject.value,
+          red_gps: [imagedata.ref1_gps_lat, imagedata.ref1_gps_long],
+          blue_gps: [imagedata.ref2_gps_lat, imagedata.ref2_gps_long],
+          topleft: L.latLng(imagedata.top_left_gps_lat, imagedata.top_left_gps_long),
+          topright: L.latLng(imagedata.top_right_gps_lat, imagedata.top_right_gps_long),
+          bottomleft: L.latLng(imagedata.bottom_left_gps_lat, imagedata.bottom_left_gps_long),
+          image_count: imagedata.image_count,
         }));
       };
 

@@ -48,6 +48,7 @@ from utils.image_helper import (
     get_centroid,
     get_hex_at_point,
     get_hsv_at_point,
+    image_to_base64,
 )
 import utils.redis_helper as redis_helper
 from ubcaerodesign.networking import make_zmq_socket
@@ -479,12 +480,7 @@ class GamerGui(QMainWindow):
         self.predictions_sent_count += 1
 
         # convert to PIL image
-        byte_arr = io.BytesIO()
-        stitched_image_pil = cv2.cvtColor(stitched_image, cv2.COLOR_BGR2RGB)
-        stitched_image_pil = Image.fromarray(stitched_image_pil)
-        width, height = stitched_image_pil.size
-        stitched_image_pil.save(byte_arr, format="PNG")
-        base64_image = base64.b64encode(byte_arr.getvalue()).decode("utf-8")
+        base64_image, width, height = image_to_base64(stitched_image)
 
         top_left = {"gps": [None, None], "pixel": [0, height]}
         bottom_left = {"gps": [None, None], "pixel": [0, 0]}
@@ -499,34 +495,19 @@ class GamerGui(QMainWindow):
         top_right["gps"] = graphX.calculate_unknown_gps_point(
             reference_point1, reference_point2, top_right
         )
-        data = [
-            {
-                "type": "reference_point1",
-                "gps_lat": reference_point1["gps"][0],
-                "gps_long": reference_point1["gps"][1],
-            },
-            {
-                "type": "reference_point2",
-                "gps_lat": reference_point2["gps"][0],
-                "gps_long": reference_point2["gps"][1],
-            },
-            {
-                "type": "top_left",
-                "gps_lat": top_left["gps"][0],
-                "gps_long": top_left["gps"][1],
-            },
-            {
-                "type": "bottom_left",
-                "gps_lat": bottom_left["gps"][0],
-                "gps_long": bottom_left["gps"][1],
-            },
-            {
-                "type": "top_right",
-                "gps_lat": top_right["gps"][0],
-                "gps_long": top_right["gps"][1],
-            },
-            {"type": "composite_image", "image": base64_image},
-        ]
+        data = {
+            "ref1_gps_lat": reference_point1["gps"][0],
+            "ref1_gps_long": reference_point1["gps"][1],
+            "ref2_gps_lat": reference_point2["gps"][0],
+            "ref2_gps_long": reference_point2["gps"][1],
+            "top_left_gps_lat": top_left["gps"][0],
+            "top_left_gps_long": top_left["gps"][1],
+            "bottom_left_gps_lat": bottom_left["gps"][0],
+            "bottom_left_gps_long": bottom_left["gps"][1],
+            "top_right_gps_lat": top_right["gps"][0],
+            "top_right_gps_long": top_right["gps"][1],
+            "composite_image": base64_image,
+        }
         self.minnie_pub.send_json(data)
         self.logger.info("Sent data to minnie")
 

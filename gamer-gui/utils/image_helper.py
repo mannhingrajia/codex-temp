@@ -8,6 +8,9 @@ import imutils
 import cv2
 import numpy as np
 from PySide6.QtGui import QImage, QPixmap
+import io
+import base64
+from PIL import Image
 
 
 def contrasting_hsv_finder(hsv):
@@ -112,3 +115,14 @@ def cv_image_to_pixmap(frame):
         frame, frame.shape[1], frame.shape[0], frame.strides[0], QImage.Format_RGB888
     )
     return QPixmap.fromImage(image)
+
+
+def image_to_base64(stitched_image):
+    byte_arr = io.BytesIO()
+    stitched_image_pil = cv2.cvtColor(stitched_image, cv2.COLOR_BGR2RGB)
+    stitched_image_pil = Image.fromarray(stitched_image_pil)
+    width, height = stitched_image_pil.size
+    stitched_image_pil.save(byte_arr, format="PNG")
+    base64_image = base64.b64encode(byte_arr.getvalue()).decode("utf-8")
+
+    return base64_image, width, height
