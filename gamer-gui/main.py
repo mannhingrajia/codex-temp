@@ -868,7 +868,13 @@ if __name__ == "__main__":
     parser.add_argument(
         "--test", action="store_true", help="Run gamer gui without reading from serial"
     )
+    parser.add_argument(
+        "--local",
+        action="store_true",
+        help="Run gamer gui using local server instead of Digital ocean",
+    )
     args = parser.parse_args()
+    server_ip = "127.0.0.1" if args.local else "144.126.213.3"
 
     # set up serial process to read flight data from plane, and send drop commands/lat long to plane
     if args.test:
@@ -887,7 +893,7 @@ if __name__ == "__main__":
             sys.exit(1)
 
         ground_truth_emitter = multiprocessing.Process(
-            target=publish_images_and_flight_data, args=(True,), daemon=True
+            target=publish_images_and_flight_data, args=(server_ip,), daemon=True
         )
         ground_truth_emitter.start()
     else:
@@ -901,9 +907,9 @@ if __name__ == "__main__":
         )
         data_process.start()
 
-    # read images from the server, regardless of whether we're in test mode
+    # read images from the server, local or remote
     image_process = multiprocessing.Process(
-        target=read_images, args=("144.126.213.3", 5557), daemon=True
+        target=read_images, args=(args.local, 5557), daemon=True
     )
     image_process.start()
 

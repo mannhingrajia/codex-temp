@@ -60,16 +60,13 @@ def convert_to_decimal(gps_tuple):
     return degrees + (minutes / 60.0) + (seconds / 3600.0)
 
 
-def publish_images_and_flight_data(
-    use_remote_server, ground_pub_port=5555, delay_s=0.1
-):
+def publish_images_and_flight_data(server_ip, ground_pub_port=5555, delay_s=0.1):
     """
     Publishing ground truth images to the server, gps data to redis, and altitude to icarus to test system.
     We could try sending at the same rate as the images were taken but that's not necessary, just publish every
     delay_s seconds
     """
     redis_inst = redis.Redis(host="127.0.0.1", port=6379, decode_responses=True)
-    server_ip = "144.126.213.3" if use_remote_server else "127.0.0.1"
     image_pub = make_zmq_socket(server_ip, ground_pub_port, "plane", "connect", "pub")
     icarus_publisher = make_zmq_socket(
         "127.0.0.1", 6000, "serial_radio", "connect", "pub"

@@ -70,12 +70,14 @@ if __name__ == "__main__":
     local = "local" in os.environ
 
     mp.set_start_method("spawn")
-    # plane publishes 5555, server echoes to 5557,  mercury reads 5557
+    # plane publishes 5555, server echoes to 5557, gamer gui reads 5557
     # gamer gui publishes 5558, server echoes to 5556, plane reads 5556
 
     # fmt: off
-    data_server = mp.Process(  # publish to mercury ip inside Docker if local. Otherwise, IP is ignored, 0.0.0.0 used
-        target=port_echo, args=("server plane-to-ground", 5555, 5557, "mercury", local)
+    # send data from plane to ground
+    print(f"Host ip is {os.environ['host_ip']}, local is {local}")
+    data_server = mp.Process(  # publish to gamer gui if local. Otherwise, 0.0.0.0 is used
+        target=port_echo, args=("server plane-to-ground", 5555, 5557, os.environ["host_ip"], local)
     )
     if local:
         command_server = mp.Process(  # connect to computer's public IP

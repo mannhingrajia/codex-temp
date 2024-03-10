@@ -91,7 +91,7 @@ def setup_serial_redis_logger_zmq(serial_port, baud_rate):
 
 
 def parse_serial_data(serial_data, logger):
-    """Pass in resulst from ser.readline() and get a dictionary of the data, or None if there are any issues."""
+    """Pass in results from ser.readline() and get a dictionary of the data, or None if there are any issues."""
     if not serial_data:  # readline returns None if it times out
         logger.info("No serial data yet")
         return None

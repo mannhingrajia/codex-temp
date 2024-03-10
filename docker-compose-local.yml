@@ -49,9 +49,8 @@ services:
     build:
       context: telemetry/
     ports:
-      # don't expose 5556 otherwise plane's sub is unable to bind to it fsr.
+      # don't expose 5556 or 5557 otherwise local python processes are unable to bind to it.
       - "5555:5555"
-      - "5557:5557"
       - "5558:5558"
     environment:
       local: "true"

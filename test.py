@@ -50,17 +50,22 @@ if __name__ == "__main__":
         docker = "docker compose -f docker-compose-local.yml up  --build -d"
         env["remote_server"] = "False"
         env["host_ip"] = get_host_ip_address()
+        print(
+            f"Using host ip address for docker to python communication: {env['host_ip']}"
+        )
+        gamergui = "python gamer-gui/main.py --test --local"
     else:
         docker = "docker compose up --build -d"
         env["remote_server"] = "True"
-    gamergui = "python gamer-gui/main.py --test"
+        gamergui = "python gamer-gui/main.py --test"
+
     icarus_url = "http://localhost:3000/"
     minnie_url = "http://localhost:3001/"
 
     atexit.register(post_script_tasks)
 
     run_and_wait(docker, env=env)
-    time.sleep(8)
+    time.sleep(6)
     webbrowser.open(icarus_url)
     webbrowser.open(minnie_url)
     time.sleep(3)
