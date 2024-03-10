@@ -1,5 +1,7 @@
 import numpy as np
 import utm
+from dataclasses import dataclass
+from typing import Union
 
 EASTING = 0
 NORTHING = 1
@@ -7,40 +9,40 @@ ZONE_NUM = 2
 ZONE_INT = 3
 X = 0
 Y = 1
-LAT = 0
-LONG = 1
 
 
-def calculate_unknown_gps_point(reference_point1, reference_point2, unknown_point):
+@dataclass
+class PixelGPS:
+    """Read the dataclasses documentation, they're sick"""
+
+    xy: [int, int]
+    lat: Union[float, None] = None  # default to None
+    long: Union[float, None] = None
+
+
+def calculate_unknown_gps_point(
+    ref_point1: PixelGPS, ref_point2: PixelGPS, unknown_point: PixelGPS
+):
     """
     Compute the gps coordinates of an unknown composite image point given two existing reference points.
     This method works for calculating the target gps point as well as the top/bottom left/right
     corner points of an image.
 
     Parameters:
-        reference_point1: reference point with known pixel and gps values
-        reference_point2: reference point with known pixel and gps values
+        ref_point1: reference point with known pixel and gps values
+        ref_point2: reference point with known pixel and gps values
         unknown_point: point with known pixel but unknown gps values
 
-        Example point:
-        point = {
-            'gps': [49.258617694444446, -123.24263055555555],
-            'pixel': [2025, 2339],
-        }
 
     Returns:
         The gps coords of the unknown point as [lat, long]
     """
     # Unpack ref and unknown points
-    utm_ref1 = utm.from_latlon(
-        reference_point1["gps"][LAT], reference_point1["gps"][LONG]
-    )
-    utm_ref2 = utm.from_latlon(
-        reference_point2["gps"][LAT], reference_point2["gps"][LONG]
-    )
-    pixel_ref1 = reference_point1["pixel"]
-    pixel_ref2 = reference_point2["pixel"]
-    pixel_unknown = unknown_point["pixel"]
+    utm_ref1 = utm.from_latlon(ref_point1.lat, ref_point1.long)
+    utm_ref2 = utm.from_latlon(ref_point2.lat, ref_point2.long)
+    pixel_ref1 = ref_point1.xy
+    pixel_ref2 = ref_point2.xy
+    pixel_unknown = unknown_point.xy
 
     # Define unit vectors in utm and pixel space
     utm_unit1 = np.array(
@@ -98,17 +100,15 @@ def _get_linear_combination_coeffs(
 
 if __name__ == "__main__":
     # Example usage
-    reference_point1 = {
-        "gps": [49.258617694444446, -123.24263055555555],
-        "pixel": [2025, 2339],
-    }
-    reference_point2 = {
-        "gps": [49.25860086111111, -123.24267594444444],
-        "pixel": [2000, 1125],
-    }
-    unknown_point = {"gps": [None, None], "pixel": [2946, 1999]}
+    reference_point1 = PixelGPS(
+        xy=[2025, 2339], lat=49.258617694444446, long=-123.24263055555555
+    )
+    reference_point2 = PixelGPS(
+        xy=[2000, 1125], lat=49.25860086111111, long=-123.24267594444444
+    )
+    unknown_point_ = PixelGPS(xy=[2946, 1999])
 
     prediction = calculate_unknown_gps_point(
-        reference_point1, reference_point2, unknown_point
+        reference_point1, reference_point2, unknown_point_
     )
     print(f"Prediction: {prediction}")

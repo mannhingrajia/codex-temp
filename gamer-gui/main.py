@@ -9,7 +9,6 @@ import copy
 import datetime
 import logging
 import sys
-from math import atan2, degrees
 from threading import Thread
 from time import sleep
 import json
@@ -30,18 +29,14 @@ from PySide6.QtWidgets import (
     QLabel,
     QMainWindow,
     QApplication,
-    QTextEdit,
-    QSizePolicy,
 )
-from PySide6.QtGui import QPixmap, QMouseEvent
 import redis
-from PIL import Image
-import io
-import base64
 
 # local imports
 import utils.plane_pub as plane_pub
-from utils import gps, graphX
+from utils import gps
+from utils.custom_qt_classes import QPlainTextEditLogger, GalleryImage, StagingImage
+from utils.graphX import PixelGPS, calculate_unknown_gps_point
 from utils.image_helper import (
     cv_image_to_pixmap,
     annotate_centroid,
@@ -79,6 +74,7 @@ class GamerGui(QMainWindow):
     predictions_sent_count = 0
     center_predictions_sent_count = 0
     centroid_snapping = True
+    picked_tl_label = None
 
     # doesn't exist unless on Windows
     if platform.system() == "Windows":
@@ -92,9 +88,12 @@ class GamerGui(QMainWindow):
 
         self.window_title = QLabel("UBC AeroDesign Gamer GUI", self)
 
+        self.showNormal()  # if we're fullscreen, popups from image stitching won't show properly
+        self.showMaximized()  # fill screen, allow opencv popup
+
         # angel set-up
-        self.angel = Angel()
-        self.angel.setup()
+        # self.angel = Angel()
+        # self.angel.setup()
 
         self.ui = Ui_MainWindow()
         self.ui.setupUi(self)
@@ -110,36 +109,14 @@ class GamerGui(QMainWindow):
         # Connect signals to slots
         self.ui.close_button.clicked.connect(self.window_close)
         self.ui.minimize_button.clicked.connect(self.window_minimize)
-
-        # react to mouse clicks on the main area
-        self.ui.image_area.setMouseTracking(True)
-        self.ui.image_area.mousePressEvent = self.big_picture_click_event
-
         self.images_signal.connect(self.update_gallery)
 
-        # set on-click events for gallery images and buttons
-        self.ui.gallery.itemClicked.connect(self.gallery_clicked)
-
-        # plane control buttons
-        # self.ui.capture_image_button.clicked.connect(self.plane_capture_image)
-        self.ui.state_select_dropdown.addItems(["", "STOP", "IDLE", "COLLECT"])
-        self.ui.set_state_button.clicked.connect(self.plane_set_state)
-        self.ui.load_static_button.clicked.connect(self.load_static_lat_long)
-        self.ui.load_prediction_button.clicked.connect(self.load_prediction_lat_long)
-        # review near comp based on what our arming behaviour is
-
-        self.ui.send_target_drop_button.clicked.connect(
-            self.force_drop
-        )  # we are not arming at comp, just force drop
-        self.ui.manual_load_button.clicked.connect(self.manual_load_lat_long)
-        self.ui.force_drop_slider.setMaximum(100)
-        self.ui.force_drop_slider.valueChanged.connect(self.check_force_drop)
+        self.setup_ui()
 
         # key press reaction setup
         self.eventFilter = GamerGuiKeyPressFilter(parent=self)
         self.installEventFilter(self.eventFilter)
 
-        self.picked_tl_label = None
         self.image_queue = queue.Queue()
         try:
             self.redis = redis_helper.GGuiRedis(
@@ -172,8 +149,6 @@ class GamerGui(QMainWindow):
             target=self.read_images_from_buffer, daemon=True
         )
         gallery_filling_thread.start()
-        self.showNormal()  # if we're fullscreen, popups from image stitching won't show properly
-        self.showMaximized()  # fill screen, allow opencv popup
 
         # self.plane_pub = plane_pub.ServerGroundToPlanePub() # if publishing to server
         self.plane_pub = plane_pub.SerialGroundToPlane(
@@ -181,6 +156,27 @@ class GamerGui(QMainWindow):
         )  # if publishing to serial
 
         self.logger.info("GamerGUI initialized")
+
+    def setup_ui(self):
+        """Setup UI to have correct event listeners, button clicks, options etc."""
+        # react to mouse clicks on the main area
+        self.ui.image_area.setMouseTracking(True)
+        self.ui.image_area.mousePressEvent = self.image_area_click_event
+        # set on-click events for gallery images and buttons
+        self.ui.gallery.itemClicked.connect(self.gallery_clicked)
+        # plane control buttons
+        # self.ui.capture_image_button.clicked.connect(self.plane_capture_image)
+        self.ui.state_select_dropdown.addItems(["", "STOP", "IDLE", "COLLECT"])
+        self.ui.set_state_button.clicked.connect(self.plane_set_state)
+        self.ui.load_static_button.clicked.connect(self.load_static_lat_long)
+        self.ui.load_prediction_button.clicked.connect(self.load_prediction_lat_long)
+        # review near comp based on what our arming behaviour is
+        self.ui.send_target_drop_button.clicked.connect(
+            self.force_drop
+        )  # we are not arming at comp, just force drop
+        self.ui.manual_load_button.clicked.connect(self.manual_load_lat_long)
+        self.ui.force_drop_slider.setMaximum(100)
+        self.ui.force_drop_slider.valueChanged.connect(self.check_force_drop)
 
     def window_close(self):
         self.close()
@@ -287,9 +283,8 @@ class GamerGui(QMainWindow):
         new_label.setPixmap(image)
         new_label.setMargin(5)
 
-        # now that we have the new_label, put it into the gallery
-        # to do this you make a QListWidgetItem, insert it into the gallery,
-        # and then set its widget to the new_label
+        # now that we have the new_label, put it into the gallery by making a QListWidgetItem,
+        # inserting it into the gallery, and then setting its widget to the new_label
         list_widget_item = QtWidgets.QListWidgetItem()
         list_widget_item.setSizeHint(new_label.sizeHint())
         self.ui.gallery.insertItem(0, list_widget_item)
@@ -329,7 +324,7 @@ class GamerGui(QMainWindow):
         self.ui.image_area.setPixmap(cv_image_to_pixmap(frame))
         self.image = copy.deepcopy(frame)
 
-    def big_picture_click_event(self, event):
+    def image_area_click_event(self, event):
         """
         Sets the xy coordinates of the clicked image and uses a plethora of pre-existing functions to find the
         centroid of the object and set it to the QMainFrameLabel. Sets self.xy so that saving would save those coords.
@@ -440,37 +435,34 @@ class GamerGui(QMainWindow):
                 "No GPS data found for one or both of the timestamps, can't run the X algorithm"
             )
             return
-        # image stitcher called here to get the stitched image to send to minnie for verification
+        # stitch images together, calculate gps coordinates of points, save to redis, send to minnie for verification
         img_stitcher = ImageStitcherApp(frame1, frame2, self.logger)
         img_1_center = img_stitcher.img1_center_xy
         img_2_center = img_stitcher.img2_center_xy
+        if img_1_center is None or img_2_center is None:
+            # waiting on Ethan's code to fix this
+            self.logger.warning(
+                "Couldn't find centroids for both images, not committing staged images!"
+            )
+            return
         centroid_center = img_stitcher.target_centroid_xy
         stitched_image = img_stitcher.stitched_image
 
-        reference_point1 = {
-            "gps": [lat1, long1],
-            "pixel": [img_1_center[0], img_1_center[1]],
-        }
-        reference_point2 = {
-            "gps": [lat2, long2],
-            "pixel": [img_2_center[0], img_2_center[1]],
-        }
-        unknown_point = {
-            "gps": [None, None],
-            "pixel": [centroid_center[0], centroid_center[1]],
-        }
+        reference_point1 = PixelGPS(xy=img_1_center, lat=lat1, long=long1)
+        reference_point2 = PixelGPS(xy=img_2_center, lat=lat2, long=long2)
+        unknown_point = PixelGPS(xy=centroid_center)
 
-        lat, long = graphX.calculate_unknown_gps_point(
+        pred_lat, pred_long = calculate_unknown_gps_point(
             reference_point1, reference_point2, unknown_point
         )
         target_name = f"g{self.predictions_sent_count}"
-        self.logger.info(f"Prediction {target_name}: {[lat, long]}")
-        if not gps.gps_make_sense(lat, long):
-            self.logger.warning(f"Prediction {[lat, long]} is not sensible!")
-        lat, long = gps.lat_long_to_degrees_e7(lat, long)
+        self.logger.info(f"Prediction {target_name}: {[pred_lat, pred_long]}")
+        if not gps.gps_make_sense(pred_lat, pred_long):
+            self.logger.warning(f"Prediction {[pred_lat, pred_long]} is not sensible!")
+        pred_lat, pred_long = gps.lat_long_to_degrees_e7(pred_lat, pred_long)
         prediction_dict = {
-            "lat": lat,
-            "long": long,
+            "lat": pred_lat,
+            "long": pred_long,
             "human": True,
             "colour": widget1.colour,
             "name": target_name,
@@ -482,30 +474,30 @@ class GamerGui(QMainWindow):
         # convert to PIL image
         base64_image, width, height = image_to_base64(stitched_image)
 
-        top_left = {"gps": [None, None], "pixel": [0, height]}
-        bottom_left = {"gps": [None, None], "pixel": [0, 0]}
-        top_right = {"gps": [None, None], "pixel": [width, height]}
-
-        top_left["gps"] = graphX.calculate_unknown_gps_point(
+        top_left = PixelGPS(xy=[0, height])
+        bottom_left = PixelGPS(xy=[0, 0])
+        top_right = PixelGPS(xy=[width, height])
+        top_left.lat, top_left.long = calculate_unknown_gps_point(
             reference_point1, reference_point2, top_left
         )
-        bottom_left["gps"] = graphX.calculate_unknown_gps_point(
+        bottom_left.lat, bottom_left.long = calculate_unknown_gps_point(
             reference_point1, reference_point2, bottom_left
         )
-        top_right["gps"] = graphX.calculate_unknown_gps_point(
+        top_right.lat, top_right.long = calculate_unknown_gps_point(
             reference_point1, reference_point2, top_right
         )
+
         data = {
-            "ref1_gps_lat": reference_point1["gps"][0],
-            "ref1_gps_long": reference_point1["gps"][1],
-            "ref2_gps_lat": reference_point2["gps"][0],
-            "ref2_gps_long": reference_point2["gps"][1],
-            "top_left_gps_lat": top_left["gps"][0],
-            "top_left_gps_long": top_left["gps"][1],
-            "bottom_left_gps_lat": bottom_left["gps"][0],
-            "bottom_left_gps_long": bottom_left["gps"][1],
-            "top_right_gps_lat": top_right["gps"][0],
-            "top_right_gps_long": top_right["gps"][1],
+            "ref1_gps_lat": reference_point1.lat,
+            "ref1_gps_long": reference_point1.long,
+            "ref2_gps_lat": reference_point2.lat,
+            "ref2_gps_long": reference_point2.long,
+            "top_left_gps_lat": top_left.lat,
+            "top_left_gps_long": top_left.long,
+            "bottom_left_gps_lat": bottom_left.lat,
+            "bottom_left_gps_long": bottom_left.long,
+            "top_right_gps_lat": top_right.lat,
+            "top_right_gps_long": top_right.long,
             "composite_image": base64_image,
         }
         self.minnie_pub.send_json(data)
@@ -565,12 +557,7 @@ class GamerGui(QMainWindow):
         """Load the static lat long, for the static target flight rounds."""
         self.logger.info("Loading static lat long")
         lat, long = gps.lat_long_to_degrees_e7(self.static_lat, self.static_long)
-        self.chosen_lat_long = (lat, long)
-
-        self.ui.lat_line_edit.setText(str(self.chosen_lat_long[0]))
-        self.ui.long_line_edit.setText(str(self.chosen_lat_long[1]))
-
-        self.logger.info(f"Static lat long set to {self.chosen_lat_long}")
+        self.set_lat_long(lat, long, "Static")
 
     def load_prediction_lat_long(self):
         """Load a prediction from the redis database, for the dynamic target flight rounds."""
@@ -591,12 +578,7 @@ class GamerGui(QMainWindow):
             )
             # return
         lat, long = gps.lat_long_to_degrees_e7(lat, long)
-        self.chosen_lat_long = (lat, long)
-
-        self.ui.lat_line_edit.setText(str(self.chosen_lat_long[0]))
-        self.ui.long_line_edit.setText(str(self.chosen_lat_long[1]))
-
-        self.logger.info(f"Prediction lat long set to {self.chosen_lat_long}")
+        self.set_lat_long(lat, long, "Prediction")
 
     def plane_send_target_drop(self):
         """
@@ -614,14 +596,7 @@ class GamerGui(QMainWindow):
         """
         lat = self.ui.lat_line_edit.text()
         long = self.ui.long_line_edit.text()
-        if (
-            lat is None
-            or long is None
-            or lat == ""
-            or long == ""
-            or lat == "0"
-            or long == "0"
-        ):
+        if lat in [None, "", "0"] or long in [None, "", "0"]:
             self.logger.info("Invalid lat long!")
             return
         try:
@@ -634,12 +609,16 @@ class GamerGui(QMainWindow):
             self.logger.warning(f"Manual lat long don't make sense: {lat}, {long}")
             # return
         lat, long = gps.lat_long_to_degrees_e7(lat, long)
+        self.set_lat_long(lat, long, "Manual")
+
+    def set_lat_long(self, lat, long, source: str):
+        """Set the current lat long of the app."""
         self.chosen_lat_long = (lat, long)
 
         self.ui.lat_line_edit.setText(str(self.chosen_lat_long[0]))
         self.ui.long_line_edit.setText(str(self.chosen_lat_long[1]))
 
-        self.logger.info(f"Manual lat long set to {self.chosen_lat_long}")
+        self.logger.info(f"{source} lat long set to {self.chosen_lat_long}")
 
 
 # A few helpers
@@ -694,55 +673,6 @@ def set_text_colour(app: QApplication, colour: str):
     palette.setColor(QPalette.ButtonText, text_color)
     palette.setColor(QPalette.WindowText, text_color)
     app.setPalette(palette)
-
-
-class QPlainTextEditLogger(logging.Handler):
-    """Class that makes the Python logging module also log to the text edit box."""
-
-    def __init__(self, parent):
-        super().__init__()
-
-        self.widget = QTextEdit()
-        self.widget.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
-        self.widget.setStyleSheet(
-            "color: white;\n background-color: #0D1B28; \n border-radius: 5px;"
-        )
-        parent.setWidget(self.widget)
-        self.widget.setReadOnly(True)
-
-    def emit(self, record):
-        msg = self.format(record)
-        self.widget.append(msg)
-
-    def write(self, m):
-        pass
-
-
-class GalleryImage(QLabel):
-    """
-    Label object that gets put into the gallery at the bottom. Has the timestmap, and the image in two sizes
-    """
-
-    def __init__(self, timestamp, frame_medium, frame_small):
-        super().__init__()
-        self.timestamp = timestamp
-        self.frame_medium = frame_medium
-        self.frame_small = frame_small
-
-
-class StagingImage(QLabel):
-    """
-    Label used once we save something to the staging area.
-
-    Should store the required information to pass to the x algorithm. This requirement may change.
-    """
-
-    def __init__(self, timestamp, colour, centroid, original_frame):
-        super().__init__()
-        self.timestamp = timestamp
-        self.colour = colour
-        self.centroid = centroid
-        self.original_frame = original_frame
 
 
 class ImageStitcherApp:
