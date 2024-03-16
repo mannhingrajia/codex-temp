@@ -2,78 +2,162 @@ from math import sin, cos, tan, sqrt, pi, asin, acos, atan2
 import numpy as np
 import json
 
-class KalmanFilter:
 
-    a = 6378137.0 # semimajor axis length of WGS-84 ellipsoid
-    e = 0.0818 # eccentricity of WGS-84 ellipsoid
-    w_ie = 7.2921e-5 # earth angular velocity
+class KalmanFilter:
+    a = 6378137.0  # semimajor axis length of WGS-84 ellipsoid
+    e = 0.0818  # eccentricity of WGS-84 ellipsoid
+    w_ie = 7.2921e-5  # earth angular velocity
 
     def __init__(self, data=None):
-        '''
+        """
         Args:
             data_json contains body acceleration (m/s^2), body angular velocity (rad/s), gps latitude (rad), gps longitude (rad),
             gps altitude (m), gps north velocity (m/s), gps east velocity (m/s), gps down velocity (m/s), quaternions from BN0
             (where [q0 q1 q2] is the vector part and q3 is the scalar part), timestamp (ms), barometer altitude (m)
-        '''
+        """
 
         if data is not None:
             self.init(data)
 
-    def init(self,data):
+    def init(self, data):
         self.firstLine = data
 
-        self.pos = np.matrix([self.firstLine["gps_lat"], self.firstLine["gps_lon"], self.firstLine["baro_alt"]]).T
-        self.vel = np.matrix([self.firstLine["gps_vN"], self.firstLine["gps_vE"], self.firstLine["gps_vD"]]).T
-        self.quat = np.matrix([self.firstLine["q0"], self.firstLine["q1"], self.firstLine["q2"], self.firstLine["q3"]]).T
+        self.pos = np.matrix(
+            [
+                self.firstLine["gps_lat"],
+                self.firstLine["gps_lon"],
+                self.firstLine["baro_alt"],
+            ]
+        ).T
+        self.vel = np.matrix(
+            [
+                self.firstLine["gps_vN"],
+                self.firstLine["gps_vE"],
+                self.firstLine["gps_vD"],
+            ]
+        ).T
+        self.quat = np.matrix(
+            [
+                self.firstLine["q0"],
+                self.firstLine["q1"],
+                self.firstLine["q2"],
+                self.firstLine["q3"],
+            ]
+        ).T
 
-        e_a, e_g, e_gps_p, e_gps_alt, e_gps_v = 5e-5, 5e-5, 1e-6, 1, 25e-4 # tune these numbers
+        e_a, e_g, e_gps_p, e_gps_alt, e_gps_v = (
+            5e-5,
+            5e-5,
+            1e-6,
+            1,
+            25e-4,
+        )  # tune these numbers
 
-        self.P = np.matrix([[1e-6, 0, 0, 0, 0, 0, 0, 0, 0], [0, 1e-6, 0, 0, 0, 0, 0, 0, 0], [0, 0, 1, 0, 0, 0, 0, 0, 0], \
-                            [0, 0, 0, 25e-4, 0, 0, 0, 0, 0], [0, 0, 0, 0, 25e-4, 0, 0, 0, 0], [0, 0, 0, 0, 0, 25e-4, 0, 0, 0], \
-                            [0, 0, 0, 0, 0, 0, 8e-3, 0, 0], [0, 0, 0, 0, 0, 0, 0, 8e-3, 0], [0, 0, 0, 0, 0, 0, 0, 0, 8e-3]]) # tilt errors in radians
-        self.Q = np.matrix([[0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0], \
-                            [0, 0, 0, e_a, 0, 0, 0, 0, 0], [0, 0, 0, 0, e_a, 0, 0, 0, 0], [0, 0, 0, 0, 0, e_a, 0, 0, 0], \
-                            [0, 0, 0, 0, 0, 0, e_g, 0, 0], [0, 0, 0, 0, 0, 0, 0, e_g, 0], [0, 0, 0, 0, 0, 0, 0, 0, e_g]])
-        self.R = np.matrix([[e_gps_p, 0, 0, 0, 0, 0], [0, e_gps_p, 0, 0, 0, 0], [0, 0, e_gps_alt, 0, 0, 0], \
-                            [0, 0, 0, e_gps_v, 0, 0], [0, 0, 0, 0, e_gps_v, 0], [0, 0, 0, 0, 0, e_gps_v]])
-        self.H = np.matrix([[1, 0, 0, 0, 0, 0, 0, 0, 0], [0, 1, 0, 0, 0, 0, 0, 0, 0], [0, 0, 1, 0, 0, 0, 0, 0, 0], \
-                            [0, 0, 0, 1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 1, 0, 0, 0, 0], [0, 0, 0, 0, 0, 1, 0, 0, 0]])
+        self.P = np.matrix(
+            [
+                [1e-6, 0, 0, 0, 0, 0, 0, 0, 0],
+                [0, 1e-6, 0, 0, 0, 0, 0, 0, 0],
+                [0, 0, 1, 0, 0, 0, 0, 0, 0],
+                [0, 0, 0, 25e-4, 0, 0, 0, 0, 0],
+                [0, 0, 0, 0, 25e-4, 0, 0, 0, 0],
+                [0, 0, 0, 0, 0, 25e-4, 0, 0, 0],
+                [0, 0, 0, 0, 0, 0, 8e-3, 0, 0],
+                [0, 0, 0, 0, 0, 0, 0, 8e-3, 0],
+                [0, 0, 0, 0, 0, 0, 0, 0, 8e-3],
+            ]
+        )  # tilt errors in radians
+        self.Q = np.matrix(
+            [
+                [0, 0, 0, 0, 0, 0, 0, 0, 0],
+                [0, 0, 0, 0, 0, 0, 0, 0, 0],
+                [0, 0, 0, 0, 0, 0, 0, 0, 0],
+                [0, 0, 0, e_a, 0, 0, 0, 0, 0],
+                [0, 0, 0, 0, e_a, 0, 0, 0, 0],
+                [0, 0, 0, 0, 0, e_a, 0, 0, 0],
+                [0, 0, 0, 0, 0, 0, e_g, 0, 0],
+                [0, 0, 0, 0, 0, 0, 0, e_g, 0],
+                [0, 0, 0, 0, 0, 0, 0, 0, e_g],
+            ]
+        )
+        self.R = np.matrix(
+            [
+                [e_gps_p, 0, 0, 0, 0, 0],
+                [0, e_gps_p, 0, 0, 0, 0],
+                [0, 0, e_gps_alt, 0, 0, 0],
+                [0, 0, 0, e_gps_v, 0, 0],
+                [0, 0, 0, 0, e_gps_v, 0],
+                [0, 0, 0, 0, 0, e_gps_v],
+            ]
+        )
+        self.H = np.matrix(
+            [
+                [1, 0, 0, 0, 0, 0, 0, 0, 0],
+                [0, 1, 0, 0, 0, 0, 0, 0, 0],
+                [0, 0, 1, 0, 0, 0, 0, 0, 0],
+                [0, 0, 0, 1, 0, 0, 0, 0, 0],
+                [0, 0, 0, 0, 1, 0, 0, 0, 0],
+                [0, 0, 0, 0, 0, 1, 0, 0, 0],
+            ]
+        )
         self.BNO_tilt_error = [8e-4, 8e-4, 8e-4]
-
 
     def filter_data(self, data):
         nextLine = data
-        T_s = 1e-3 * (nextLine["time"] - self.firstLine["time"]) # convert time from ms to s
-        self.predict([self.firstLine["accel_x"], self.firstLine["accel_y"], self.firstLine["accel_z"]], \
-                     [self.firstLine["gyro_x"], self.firstLine["gyro_y"], self.firstLine["gyro_z"]], T_s)
-        if round(nextLine["gps_vN"], 5) != round(self.firstLine["gps_vN"], 5): # check for new gps data
-            self.update([nextLine["gps_lat"], nextLine["gps_lon"], nextLine["baro_alt"], nextLine["gps_vN"], nextLine["gps_vE"], nextLine["gps_vD"]], \
-                        [nextLine["q0"], nextLine["q1"], nextLine["q2"], nextLine["q3"]])
+        T_s = 1e-3 * (
+            nextLine["time"] - self.firstLine["time"]
+        )  # convert time from ms to s
+        self.predict(
+            [
+                self.firstLine["accel_x"],
+                self.firstLine["accel_y"],
+                self.firstLine["accel_z"],
+            ],
+            [
+                self.firstLine["gyro_x"],
+                self.firstLine["gyro_y"],
+                self.firstLine["gyro_z"],
+            ],
+            T_s,
+        )
+        if round(nextLine["gps_vN"], 5) != round(
+            self.firstLine["gps_vN"], 5
+        ):  # check for new gps data
+            self.update(
+                [
+                    nextLine["gps_lat"],
+                    nextLine["gps_lon"],
+                    nextLine["baro_alt"],
+                    nextLine["gps_vN"],
+                    nextLine["gps_vE"],
+                    nextLine["gps_vD"],
+                ],
+                [nextLine["q0"], nextLine["q1"], nextLine["q2"], nextLine["q3"]],
+            )
         self.firstLine = nextLine
 
         # expect list in sensors.py: [time, lat, lon, alt, vN, vE, vN, q0, q1, q2, q3]
         return [nextLine["time"]] + self.getp() + self.getv() + self.getq()
 
     def predict(self, f_p, gyro_ip, T_s):
-        '''
+        """
         Args:
             f_p: list of accelerometer readings
             gyro_ip: list of gyroscope readings
             T_s: time elapsed since last readings
-        '''
+        """
         # get rotation matrices from attitude quaternion
         b1 = self.quat.item(0)
         b2 = self.quat.item(1)
         b3 = self.quat.item(2)
         b4 = self.quat.item(3)
 
-        p1 = b1 ** 2
-        p2 = b2 ** 2
-        p3 = b3 ** 2
-        p4 = b4 ** 2
+        p1 = b1**2
+        p2 = b2**2
+        p3 = b3**2
+        p4 = b4**2
         p5 = p2 + p3
 
-        if (p5 + p4 + p1 != 0):
+        if p5 + p4 + p1 != 0:
             p6 = 2 / (p5 + p4 + p1)
         else:
             p6 = 0
@@ -103,9 +187,13 @@ class KalmanFilter:
         # fill state transition jacobian
         lat = self.pos.item(0)
         h = self.pos.item(2)
-        R_meridian = self.a * (1 - self.e ** 2) / (1 - self.e ** 2 * (sin(lat)) ** 2) ** 1.5 + h
-        R_transverse = self.a / (1 - self.e ** 2 * (sin(lat) ** 2)) ** 0.5 + h
-        R_e = sqrt(R_meridian * R_transverse) # assume that R_meridian ~ R_transverse ~ R_e
+        R_meridian = (
+            self.a * (1 - self.e**2) / (1 - self.e**2 * (sin(lat)) ** 2) ** 1.5 + h
+        )
+        R_transverse = self.a / (1 - self.e**2 * (sin(lat) ** 2)) ** 0.5 + h
+        R_e = sqrt(
+            R_meridian * R_transverse
+        )  # assume that R_meridian ~ R_transverse ~ R_e
 
         f_n = R_p2n * np.matrix(f_p).T
 
@@ -131,41 +219,112 @@ class KalmanFilter:
         F_51 = 2 * (omega_N * v_N + omega_D * v_D) + rho_N * v_N / cos(lat) ** 2
         F_53 = -rho_E * rho_D * k_D * rho_N
         F_55 = k_D - rho_E * tan(lat)
-        F_63 = rho_N ** 2 + rho_E ** 2 # - 2 * g / R_e
+        F_63 = rho_N**2 + rho_E**2  # - 2 * g / R_e
 
-        F = np.matrix([[0, 0, rho_E / R_e, 1 / R_e, 0, 0, 0, 0, 0], [-rho_D / cos(lat), 0, -rho_N / (R_e * cos(lat)), 0, 1 / (R_e * cos(lat)), 0, 0, 0, 0], \
-                       [0, 0, 0, 0, 0, -1, 0, 0, 0], [F_41, 0, F_43, k_D, 2 * w_D, -rho_E, 0, f_D, -f_E], [F_51, 0, F_53, -(w_D + omega_D), F_55, w_N + omega_N, -f_D, 0, f_N], \
-                       [-2 * v_E * omega_D, 0, F_63, 2 * rho_E, -2 * w_N, 0, f_E, f_N, 0], [-omega_D, 0, rho_N / R_e, 0, -1 / R_e, 0, 0, w_D, -w_E], \
-                       [0, 0, rho_E / R_e, 1 / R_e, 0, 0, -w_D, 0, w_N], [omega_N + rho_N / cos(lat) ** 2, 0, rho_D / R_e, 0, tan(lat) / R_e, 0, w_E, -w_N, 0]])
+        F = np.matrix(
+            [
+                [0, 0, rho_E / R_e, 1 / R_e, 0, 0, 0, 0, 0],
+                [
+                    -rho_D / cos(lat),
+                    0,
+                    -rho_N / (R_e * cos(lat)),
+                    0,
+                    1 / (R_e * cos(lat)),
+                    0,
+                    0,
+                    0,
+                    0,
+                ],
+                [0, 0, 0, 0, 0, -1, 0, 0, 0],
+                [F_41, 0, F_43, k_D, 2 * w_D, -rho_E, 0, f_D, -f_E],
+                [F_51, 0, F_53, -(w_D + omega_D), F_55, w_N + omega_N, -f_D, 0, f_N],
+                [-2 * v_E * omega_D, 0, F_63, 2 * rho_E, -2 * w_N, 0, f_E, f_N, 0],
+                [-omega_D, 0, rho_N / R_e, 0, -1 / R_e, 0, 0, w_D, -w_E],
+                [0, 0, rho_E / R_e, 1 / R_e, 0, 0, -w_D, 0, w_N],
+                [
+                    omega_N + rho_N / cos(lat) ** 2,
+                    0,
+                    rho_D / R_e,
+                    0,
+                    tan(lat) / R_e,
+                    0,
+                    w_E,
+                    -w_N,
+                    0,
+                ],
+            ]
+        )
 
         # update states
-        p_dot = np.matrix([[1 / R_meridian, 0, 0], [0, 1 / (R_transverse * cos(lat)), 0], [0, 0, -1]]) * self.vel
+        p_dot = (
+            np.matrix(
+                [
+                    [1 / R_meridian, 0, 0],
+                    [0, 1 / (R_transverse * cos(lat)), 0],
+                    [0, 0, -1],
+                ]
+            )
+            * self.vel
+        )
         lat_dot = p_dot.item(0)
         long_dot = p_dot.item(1)
-        g = np.matrix([0, 0, 9.6]).T # add centripetal term to this
-        v_dot = f_n + g + np.matrix([[0, -(long_dot + 2 * self.w_ie) * sin(lat), lat_dot], [(long_dot + 2 * self.w_ie) * sin(lat), 0, (long_dot + 2 * self.w_ie) * cos(lat)], \
-                                     [-lat_dot, -(long_dot + 2 * self.w_ie) * cos(lat), 0]]) * self.vel
+        g = np.matrix([0, 0, 9.6]).T  # add centripetal term to this
+        v_dot = (
+            f_n
+            + g
+            + np.matrix(
+                [
+                    [0, -(long_dot + 2 * self.w_ie) * sin(lat), lat_dot],
+                    [
+                        (long_dot + 2 * self.w_ie) * sin(lat),
+                        0,
+                        (long_dot + 2 * self.w_ie) * cos(lat),
+                    ],
+                    [-lat_dot, -(long_dot + 2 * self.w_ie) * cos(lat), 0],
+                ]
+            )
+            * self.vel
+        )
 
-        gyro = np.matrix(gyro_ip).T - R_n2p * np.matrix([(long_dot + self.w_ie) * cos(lat), -lat_dot, -(long_dot + self.w_ie) * sin(lat)]).T
+        gyro = (
+            np.matrix(gyro_ip).T
+            - R_n2p
+            * np.matrix(
+                [
+                    (long_dot + self.w_ie) * cos(lat),
+                    -lat_dot,
+                    -(long_dot + self.w_ie) * sin(lat),
+                ]
+            ).T
+        )
         p = gyro.item(0)
         q = gyro.item(1)
         r = gyro.item(2)
-        norm = sqrt(p ** 2 + q ** 2 + r ** 2)
-        omega = np.matrix([[0, r, -q, p], [-r, 0, p, q], [q, -p, 0, r], [-p, -q, -r, 0]]) # where quaternion is [vector part, scalar part]
+        norm = sqrt(p**2 + q**2 + r**2)
+        omega = np.matrix(
+            [[0, r, -q, p], [-r, 0, p, q], [q, -p, 0, r], [-p, -q, -r, 0]]
+        )  # where quaternion is [vector part, scalar part]
 
-        self.pos = self.pos + T_s * p_dot # add second order term
+        self.pos = self.pos + T_s * p_dot  # add second order term
         self.vel = self.vel + T_s * v_dot
-        self.quat = (cos(0.5 * T_s * norm) * np.identity(4) + 1 / norm * sin(0.5 * T_s * norm) * omega) * self.quat
+        self.quat = (
+            cos(0.5 * T_s * norm) * np.identity(4)
+            + 1 / norm * sin(0.5 * T_s * norm) * omega
+        ) * self.quat
 
-        self.P = (np.identity(9) + T_s * F) * self.P * (np.identity(9) + T_s * F).T + T_s * self.Q
+        self.P = (np.identity(9) + T_s * F) * self.P * (
+            np.identity(9) + T_s * F
+        ).T + T_s * self.Q
 
     def update(self, gps, att):
-        '''
+        """
         Args:
             gps: list of position and velocity from gps
             att: list of quaternions from BNO [vector part, scalar part]
-        '''
-        y = np.matrix(gps).T - self.H * np.matrix(self.pos.tolist() + self.vel.tolist() + [[0], [0], [0]])
+        """
+        y = np.matrix(gps).T - self.H * np.matrix(
+            self.pos.tolist() + self.vel.tolist() + [[0], [0], [0]]
+        )
         K = self.P * self.H.T * (self.H * self.P * self.H.T + self.R).I
         mod_list = (K * y).tolist()
         self.pos = self.pos + np.matrix(mod_list[:3])
@@ -176,7 +335,14 @@ class KalmanFilter:
         try:
             q = self.getq()
             q1, q2, q3, q4 = q[0], q[1], q[2], q[3]
-            Q_conj = np.matrix([[q4, q3, -q2, q1], [-q3, q4, q1, q2], [q2, -q1, q4, q3], [-q1, -q2, -q3, q4]])
+            Q_conj = np.matrix(
+                [
+                    [q4, q3, -q2, q1],
+                    [-q3, q4, q1, q2],
+                    [q2, -q1, q4, q3],
+                    [-q1, -q2, -q3, q4],
+                ]
+            )
             q_mod = self.vector_to_list(Q_conj.I * np.matrix(att).T)
             mag = 2 * acos(q_mod[3])
             q_mod_prime = self.vector_to_list(Q_conj.I * -np.matrix(att).T)
@@ -192,12 +358,22 @@ class KalmanFilter:
         # scale each angle in tilt_error
         temp_P = self.P.tolist()
         P_tilt_error = [temp_P[6][6], temp_P[7][7], temp_P[8][8]]
-        tilt_error = [tilt_error[0] * P_tilt_error[0] / (P_tilt_error[0] + self.BNO_tilt_error[0]), \
-                      tilt_error[1] * P_tilt_error[1] / (P_tilt_error[1] + self.BNO_tilt_error[1]), \
-                      tilt_error[2] * P_tilt_error[2] / (P_tilt_error[2] + self.BNO_tilt_error[2])]
+        tilt_error = [
+            tilt_error[0]
+            * P_tilt_error[0]
+            / (P_tilt_error[0] + self.BNO_tilt_error[0]),
+            tilt_error[1]
+            * P_tilt_error[1]
+            / (P_tilt_error[1] + self.BNO_tilt_error[1]),
+            tilt_error[2]
+            * P_tilt_error[2]
+            / (P_tilt_error[2] + self.BNO_tilt_error[2]),
+        ]
         # update attitude
         mag = sqrt(tilt_error[0] ** 2 + tilt_error[1] ** 2 + tilt_error[2] ** 2)
-        q_mod = np.matrix(list(map(lambda a: sin(mag / 2) * a / mag, tilt_error)) + [cos(mag / 2)]).T
+        q_mod = np.matrix(
+            list(map(lambda a: sin(mag / 2) * a / mag, tilt_error)) + [cos(mag / 2)]
+        ).T
         self.quat = Q_conj * q_mod
 
         new_tilt_error = []
@@ -212,9 +388,11 @@ class KalmanFilter:
                 temp_P[i][j] *= sqrt(new_tilt_error[j - 6] / P_tilt_error[j - 6])
                 temp_P[j][i] = temp_P[i][j]
         # update P (zone B)
-        for i in range (6, 9):
+        for i in range(6, 9):
             for j in range(6, 9):
-                temp_P[i][j] *= sqrt(new_tilt_error[i - 6] / P_tilt_error[i - 6]) * sqrt(new_tilt_error[j - 6] / P_tilt_error[j - 6])
+                temp_P[i][j] *= sqrt(
+                    new_tilt_error[i - 6] / P_tilt_error[i - 6]
+                ) * sqrt(new_tilt_error[j - 6] / P_tilt_error[j - 6])
         self.P = np.matrix(temp_P)
 
     def getp(self):

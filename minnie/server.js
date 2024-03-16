@@ -28,18 +28,8 @@ sock.on('message', function(message) {
                 client.send(JSON.stringify(currentData));
             }
         });
-
-        const fs = require('fs');
-        const image_rcvd = Buffer.from(currentData.composite_image, 'base64');
-        const filename = `build/input${count}.png`;
-        fs.writeFile(filename, image_rcvd, function(err) {
-          if (err) {
-            console.log('Error:', err);
-          } else {
-            console.log('Image saved');
-          }
-        });
-        delete currentData.composite_image;
+      
+        currentData = currentData.filter(item => item.type !== 'composite_image'); // Remove the "composite_image" object
         console.log(currentData);
     } catch (error) {
         console.error('Error parsing ZMQ message:', error);

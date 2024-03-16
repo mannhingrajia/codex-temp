@@ -18,6 +18,7 @@ const LeafletMap = () => {
     topleft: L.latLng(49.25868283986185, -123.24263336865387),
     topright: L.latLng(49.25858548588092, -123.24254499362105),
     bottomleft: L.latLng(49.258633054703665, -123.24276138875041),
+    image: null,
   });
 
   // useEffect for creating ws connection and receiving data
@@ -37,6 +38,12 @@ const LeafletMap = () => {
       socket.onmessage = (event) => {
         console.log('Received data from websocket');
         const imagedata = JSON.parse(event.data);
+
+        // base64 encoded image string turned into an HTMLImageElement
+        var image_base64String = imagedata.composite_image;
+        var img = new Image();
+        img.src = "data:image/jpeg;base64," + image_base64String;
+
         setImageData((prevData) => ({
           ...prevData,
           red_gps: [imagedata.ref1_gps_lat, imagedata.ref1_gps_long],
@@ -45,6 +52,7 @@ const LeafletMap = () => {
           topright: L.latLng(imagedata.top_right_gps_lat, imagedata.top_right_gps_long),
           bottomleft: L.latLng(imagedata.bottom_left_gps_lat, imagedata.bottom_left_gps_long),
           image_count: imagedata.image_count,
+          image: img,
         }));
       };
 
@@ -78,14 +86,13 @@ const LeafletMap = () => {
 
       if (imageData.image_count !== 0) {
         console.log("adding image");
-        let filename = process.env.PUBLIC_URL + "/input" + imageData.image_count + ".png";
-        console.log(filename);
+
         console.log(imageData.topright);
         console.log(imageData.bottomleft);
         console.log(imageData.image_count);
 
         try {
-          let overlay = L.imageOverlay.rotated(filename, imageData.topleft, imageData.topright, imageData.bottomleft).addTo(map);
+          let overlay = L.imageOverlay.rotated(imageData.image, imageData.topleft, imageData.topright, imageData.bottomleft).addTo(map);
           console.log(overlay);
         } catch (error) {
           console.log(error);
