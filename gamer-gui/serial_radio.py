@@ -13,7 +13,7 @@ import serial.tools.list_ports
 
 from ubcaerodesign.networking import make_zmq_socket
 
-gps_keys = ["alt", "lat", "long"]
+gps_keys = ["alt", "lat", "lon", "time", "type"]
 
 
 def get_ports():
@@ -37,6 +37,7 @@ def select_serial_port(ports, preset_port=None):
 
     if preset_port in [port.device for port in ports]:
         return preset_port
+
     elif preset_port is not None:
         print(f"{preset_port} is not a valid serial port: {ports}")
 
@@ -156,6 +157,7 @@ def read_and_write_serial(serial_port, baud_rate):
 
             # if we send any pada-dropping commands, set pada_dropped to true
             if data.get("type") in ["set_target", "force_drop"]:
+                logger.info("PADA dropped set to true")
                 pada_dropped = True
 
             # add newline to end of command if it doesn't have one, serial expects newline
@@ -172,7 +174,7 @@ def read_and_write_serial(serial_port, baud_rate):
 
         received_count += 1
         if received_count % 100 == 0:
-            logger.info(f"Received serial data: {data_dict}")
+            logger.info(f"Received serial data {received_count}: {data_dict}")
 
         # add gps data to the stream for gamer gui to read when running graphx algorithm
         redis_inst.xadd("gps", data_dict, id=data_dict["time"])

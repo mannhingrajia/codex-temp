@@ -54,6 +54,7 @@ from serial_radio import get_ports, select_serial_port, read_and_write_serial
 from angel.angel import Angel
 
 from server_image_reader import read_images
+from image_stitcher import OpenCVStitcher
 
 
 class GamerGui(QMainWindow):
@@ -256,7 +257,6 @@ class GamerGui(QMainWindow):
             self.timestamp = timestamp
             self.frame = frame
             self.images_signal.emit()
-            sleep(0.1)  # 0.2 good too
 
     @QtCore.Slot()
     def update_gallery(self):
@@ -436,17 +436,19 @@ class GamerGui(QMainWindow):
             )
             return
         # stitch images together, calculate gps coordinates of points, save to redis, send to minnie for verification
-        img_stitcher = ImageStitcherApp(frame1, frame2, self.logger)
-        img_1_center = img_stitcher.img1_center_xy
-        img_2_center = img_stitcher.img2_center_xy
-        if img_1_center is None or img_2_center is None:
+        img_stitcher = OpenCVStitcher(frame1, frame2, self.logger)
+        (
+            stitched_image,
+            img_1_center,
+            img_2_center,
+            centroid_center,
+        ) = img_stitcher.stitch()
+        if img_1_center is None or img_2_center is None or centroid_center is None:
             # waiting on Ethan's code to fix this
             self.logger.warning(
-                "Couldn't find centroids for both images, not committing staged images!"
+                "Couldn't find centers for one or both images, not committing staged images!"
             )
             return
-        centroid_center = img_stitcher.target_centroid_xy
-        stitched_image = img_stitcher.stitched_image
 
         reference_point1 = PixelGPS(xy=img_1_center, lat=lat1, long=long1)
         reference_point2 = PixelGPS(xy=img_2_center, lat=lat2, long=long2)
@@ -675,104 +677,6 @@ def set_text_colour(app: QApplication, colour: str):
     app.setPalette(palette)
 
 
-class ImageStitcherApp:
-    """
-    Class to stitch two images and allow the user to click on the centroid.
-    """
-
-    def __init__(self, img_1: np.array, img_2: np.array, logger: logging.Logger):
-        self.logger = logger
-        self.img_1 = img_1.copy()
-        self.img_2 = img_2.copy()
-        self.stitched_image = None
-        self.img1_center_xy = None
-        self.img2_center_xy = None
-        self.target_centroid_xy = None
-        self.window_name = "Image Stitcher, Click Centroid and Enter"
-        self.stitch_images_and_find_centers(img_1, img_2)
-        cv2.namedWindow(self.window_name)
-        cv2.setMouseCallback(self.window_name, self.mouse_callback)
-        while True:
-            # Display the image with the dot
-            image_to_display = self.stitched_image.copy()
-
-            if self.target_centroid_xy is not None:
-                cv2.circle(
-                    image_to_display, self.target_centroid_xy, 5, (0, 255, 0), -1
-                )  # Draw a green dot
-            image_to_display = cv2.cvtColor(image_to_display, cv2.COLOR_RGB2BGR)
-            cv2.imshow(self.window_name, image_to_display)
-
-            # Check for 's' key press to break the loop
-            key = cv2.waitKey(1) & 0xFF
-            # enter key exits image, but only if we've clicked a center
-            if key == 13 and self.target_centroid_xy is not None:
-                break
-
-        cv2.destroyAllWindows()
-
-    def stitch_images_and_find_centers(self, image1, image2):
-        image1_gray = cv2.cvtColor(image1, cv2.COLOR_BGR2GRAY)
-        image2_gray = cv2.cvtColor(image2, cv2.COLOR_BGR2GRAY)
-        # back to colour so we can add coloured dots
-        image1 = cv2.cvtColor(image1_gray, cv2.COLOR_GRAY2BGR)
-        image2 = cv2.cvtColor(image2_gray, cv2.COLOR_GRAY2BGR)
-        h1, w1 = image1.shape[:2]
-        h2, w2 = image2.shape[:2]
-        image1[round(h1 / 2), round(w1 / 2)] = (0, 0, 255)  # red dot for image 1
-        image2[round(h2 / 2), round(w2 / 2)] = (255, 0, 0)  # blue dot for image 2
-
-        stitcher = cv2.Stitcher.create(mode=1)
-        (status, output) = stitcher.stitch([image1, image2])
-        (status2, output2) = stitcher.stitch([image2, image1])
-
-        if status != cv2.STITCHER_OK and status2 != cv2.STITCHER_OK:
-            self.logger.info("Stitching failed")
-            return
-        else:
-            self.logger.info(f"Stitching passed: {status == 0}, {status2 == 0}")
-
-        self.stitched_image = output
-
-        # Get the height and width of the image
-        if output is not None:
-            out_height, out_width = output.shape[:2]
-            # Iterate through all pixels
-            for y in range(out_height):
-                for x in range(out_width):
-                    b, g, r = output[y, x]
-
-                    if r >= 200 and g <= 50 and b <= 50:
-                        self.img1_center_xy = (x, out_height - y)
-                    # Check if the pixel is blue
-                    if r <= 50 and g <= 50 and b >= 200:
-                        self.img2_center_xy = (x, out_height - y)
-
-        if output2 is not None:
-            out_height2, out_width2 = output2.shape[:2]
-            for y in range(out_height2):
-                for x in range(out_width2):
-                    b, g, r = output2[y, x]
-                    if r >= 200 and g <= 50 and b <= 50:
-                        self.img1_center_xy = (x, out_height2 - y)
-                    # Check if the pixel is blue
-                    if r <= 50 and g <= 50 and b >= 200:
-                        self.img2_center_xy = (x, out_height2 - y)
-
-        if self.img1_center_xy is not None and self.img2_center_xy is not None:
-            self.logger.info(
-                f"Centers found: {self.img1_center_xy}, {self.img2_center_xy}"
-            )
-        else:
-            self.logger.info(
-                f"Centers not found: {self.img1_center_xy}, {self.img2_center_xy}"
-            )
-
-    def mouse_callback(self, event, x, y, flags, param):
-        if event == cv2.EVENT_LBUTTONDOWN:
-            self.target_centroid_xy = (x, y)
-
-
 if __name__ == "__main__":
     # check argparse for --test flag
     parser = argparse.ArgumentParser()
@@ -809,7 +713,7 @@ if __name__ == "__main__":
         ground_truth_emitter.start()
     else:
         # if not in testing mode, we need to read flight data via serial
-        preset_port = "/dev/cu.usbserial-110"
+        preset_port = "/dev/cu.usbserial-AQ01NRV5"
         serial_ports = get_ports()
         serial_port = select_serial_port(serial_ports, preset_port=preset_port)
         baud_rate = 57600

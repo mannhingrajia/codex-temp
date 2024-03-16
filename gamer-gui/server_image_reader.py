@@ -24,7 +24,7 @@ def read_images(local, ground_sub_port):
 
         try:
             data = ground_sub.recv_json()
-        except UnicodeDecodeError as e:
+        except Exception as e:
             print(f"Ignoring Bad JSON: {e}")
             continue
 
