@@ -13,7 +13,7 @@ import serial.tools.list_ports
 
 from ubcaerodesign.networking import make_zmq_socket
 
-gps_keys = ["alt", "lat", "lon", "time", "type"]
+gps_keys = ["alt", "lat", "lon", "time"]
 
 
 def get_ports():
@@ -173,7 +173,7 @@ def read_and_write_serial(serial_port, baud_rate):
             continue
 
         received_count += 1
-        if received_count % 100 == 0:
+        if received_count % 10 == 0:
             logger.info(f"Received serial data {received_count}: {data_dict}")
 
         # add gps data to the stream for gamer gui to read when running graphx algorithm
@@ -197,3 +197,8 @@ def read_and_write_serial(serial_port, baud_rate):
 if __name__ == "__main__":
     current_ports = get_ports()
     port = select_serial_port(current_ports)
+    my_ser = serial.Serial(port, 57600, timeout=1)
+    while True:
+        # read
+        line = my_ser.readline()
+        print(line)

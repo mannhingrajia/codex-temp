@@ -33,7 +33,7 @@ def run_and_wait(command, env=None):
 
 
 def post_script_tasks():
-    run_and_wait("docker compose down -v")
+    run_and_wait("docker compose stop")
 
 
 if __name__ == "__main__":

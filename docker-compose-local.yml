@@ -30,8 +30,6 @@ services:
       dockerfile: Dockerfile-minnie-react
     ports:
       - "3001:3001"
-    volumes:
-      - minnie-shared-data:/app/build
     env_file:
       - ./minnie/.env
 
@@ -42,8 +40,6 @@ services:
     ports:
       - "6001:6001"
       - "6002:6002"
-    volumes:
-      - minnie-shared-data:/app/build
 
   server: # run the server locally instead of using the remote one
     build:
@@ -58,5 +54,4 @@ services:
 
 volumes:
   redis_data:
-  minnie-shared-data:
 
