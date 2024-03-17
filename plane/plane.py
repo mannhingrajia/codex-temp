@@ -46,7 +46,7 @@ from peripherals.camera import Camera
 from dotenv import load_dotenv
 from pathlib import Path
 
-from ubcaerodesign.loggingconfig import logging_config
+from ubcaerodesign.helper import logging_config
 
 
 class Plane:
@@ -186,12 +186,11 @@ class Plane:
             pass
 
         # Configure logging
-        # logging_config(log_level,log_file,log_stream,add_handler)
+        # logging_config(file_name, log_stream, log_file=None, log_level=logging.INFO, add_handler=None)
         logging_config(
-            logging._nameToLevel[self.config.logging["level"].upper()],
-            log_file,
             sys.stdout,
-            None,
+            log_file,
+            logging._nameToLevel[self.config.logging["level"].upper()],
         )
 
         logging.info("Logging configured successfully.")

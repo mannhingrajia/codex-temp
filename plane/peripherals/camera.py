@@ -93,7 +93,8 @@ class Camera:
 
         if not self.use_camera:
             # add name to image, so we know who is using the server
-            add_name_to_image(frame)
+            pass
+            # add_name_to_image(frame)
 
         # Jpegify image
         ret, jpg_buffer = cv2.imencode(

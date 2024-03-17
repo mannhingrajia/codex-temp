@@ -70,7 +70,7 @@ class Ui_MainWindow(object):
     def setupUi(self, MainWindow):
         if not MainWindow.objectName():
             MainWindow.setObjectName("MainWindow")
-        MainWindow.resize(1418, 1037)
+        MainWindow.resize(1418, 937)
         MainWindow.setStyleSheet("background-color: #070C11;\n" "")
         self.grid_layout = QWidget(MainWindow)
         self.grid_layout.setObjectName("grid_layout")

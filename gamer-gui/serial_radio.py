@@ -1,7 +1,7 @@
 """
 Serial data reading for receiving flight data from the plane and sending commands over serial radio from the plane.
 """
-
+import os
 import json
 import logging
 import sys
@@ -11,10 +11,10 @@ import serial
 import redis
 import serial.tools.list_ports
 
-from ubcaerodesign.networking import make_zmq_socket
-from ubcaerodesign.loggingconfig import logging_config
+from ubcaerodesign.helper import make_zmq_socket
+from ubcaerodesign.helper import logging_config
 
-gps_keys = ["altitude", "latitude", "longitude", "bearing"]
+gps_keys = ["alt", "lat", "lon", "time"]
 
 
 def get_ports():
@@ -38,6 +38,7 @@ def select_serial_port(ports, preset_port=None):
 
     if preset_port in [port.device for port in ports]:
         return preset_port
+
     elif preset_port is not None:
         print(f"{preset_port} is not a valid serial port: {ports}")
 
@@ -74,8 +75,10 @@ def setup_serial_redis_logger_zmq(serial_port, baud_rate):
         health_check_interval=30,
     )
 
-    # logging_config(log_level,log_file,log_stream,add_handler)
-    logging_config(logging.INFO, None, sys.stdout, None)
+    # logging_config(log_stream, log_file=None, log_level=logging.INFO, add_handler=None)
+    logging_config(
+        sys.stdout,
+    )
 
     logger = logging.getLogger("SerialRadio")
 
@@ -87,7 +90,7 @@ def setup_serial_redis_logger_zmq(serial_port, baud_rate):
 
 
 def parse_serial_data(serial_data, logger):
-    """Pass in resulst from ser.readline() and get a dictionary of the data, or None if there are any issues."""
+    """Pass in results from ser.readline() and get a dictionary of the data, or None if there are any issues."""
     if not serial_data:  # readline returns None if it times out
         logger.info("No serial data yet")
         return None
@@ -107,10 +110,10 @@ def parse_serial_data(serial_data, logger):
     try:
         # check that all the keys we need are present (kind of unnecessary, maybe nice to guarantee the output though)
         data_dict = {key: data[key] for key in gps_keys}
-        timestamp = data.get("timestamp")
+        timestamp = data.get("time")
         if timestamp is None:
             # gps data should come with a timestamp, but worst case we just use the computer's time
-            data_dict["timestamp"] = round(time.time() * 1000)
+            data_dict["time"] = round(time.time() * 1000)
     except KeyError as e:
         logger.warning(f"Bad data (GPS Key missing): {e}")
         return None
@@ -152,6 +155,7 @@ def read_and_write_serial(serial_port, baud_rate):
 
             # if we send any pada-dropping commands, set pada_dropped to true
             if data.get("type") in ["set_target", "force_drop"]:
+                logger.info("PADA dropped set to true")
                 pada_dropped = True
 
             # add newline to end of command if it doesn't have one, serial expects newline
@@ -168,13 +172,13 @@ def read_and_write_serial(serial_port, baud_rate):
 
         received_count += 1
         if received_count % 10 == 0:
-            logger.info(f"Received serial data: {data_dict}")
+            logger.info(f"Received serial data {received_count}: {data_dict}")
 
         # add gps data to the stream for gamer gui to read when running graphx algorithm
-        redis_inst.xadd("gps", data_dict, id=data_dict["timestamp"])
+        redis_inst.xadd("gps", data_dict, id=data_dict["time"])
 
         # publish altitude, pada altitude, pada_dropped to icarus via zmq
-        altitude = data_dict.get("altitude")
+        altitude = data_dict.get("alt")
         if pada_dropped and pada_altitude_locked is None:
             # the first time we know pada_dropped is true, lock the altitude
             pada_altitude_locked = altitude
@@ -191,3 +195,8 @@ def read_and_write_serial(serial_port, baud_rate):
 if __name__ == "__main__":
     current_ports = get_ports()
     port = select_serial_port(current_ports)
+    my_ser = serial.Serial(port, 57600, timeout=1)
+    while True:
+        # read
+        line = my_ser.readline()
+        print(line)

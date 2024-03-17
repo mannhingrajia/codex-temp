@@ -5,10 +5,19 @@ working with.
 """
 
 # constants for the RC field. Change to competition field.
-TOP_LAT = 32.611377
-BOTTOM_LAT = 32.608774
-LEFT_LONG = -97.486525
-RIGHT_LONG = -97.483557
+ubc_field = True
+
+if ubc_field:
+    BOTTOM_LAT = 49.25797
+    TOP_LAT = 49.25912
+    LEFT_LONG = -123.24309
+    RIGHT_LONG = -123.24157
+else:
+    # van nuys field
+    TOP_LAT = 34.177924
+    BOTTOM_LAT = 34.171923
+    LEFT_LONG = -118.483398
+    RIGHT_LONG = -118.476661
 
 
 def gps_make_sense(lat, long):

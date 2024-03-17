@@ -3,17 +3,19 @@ import time
 import json
 import os
 
-from ubcaerodesign.networking import make_zmq_socket
+from ubcaerodesign.helper import make_zmq_socket
 
 
-def read_images(server_ip, ground_sub_port):
+def read_images(local, ground_sub_port):
     img_count = 0
 
     redis_host = os.environ.get("redis_host", "127.0.0.1")
     redis_inst = redis.Redis(host=redis_host, port=6379, decode_responses=True)
 
+    server_ip = "0.0.0.0" if local else "144.126.213.3"
+    connect_or_bind = "bind" if local else "connect"
     ground_sub = make_zmq_socket(
-        server_ip, ground_sub_port, "image_reader", "connect", "sub"
+        server_ip, ground_sub_port, "image_reader", connect_or_bind, "sub"
     )
 
     while True:
@@ -22,7 +24,7 @@ def read_images(server_ip, ground_sub_port):
 
         try:
             data = ground_sub.recv_json()
-        except UnicodeDecodeError as e:
+        except Exception as e:
             print(f"Ignoring Bad JSON: {e}")
             continue
 
@@ -31,7 +33,7 @@ def read_images(server_ip, ground_sub_port):
 
         if data_type == "img":
             # if it's an img packet, use redis to pubsub it to ggui
-            if img_count % 10 == 0:
+            if img_count % 100 == 0:
                 print(f"Received image {img_count}")
             img_count += 1
             redis_inst.publish(
