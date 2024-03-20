@@ -19,6 +19,7 @@ import multiprocessing
 import ctypes
 import platform
 import argparse
+from collections import deque
 
 # Third-party libraries
 import cv2
@@ -54,10 +55,9 @@ import utils.redis_helper as redis_helper
 from ui_gamergui import Ui_MainWindow
 from serial_radio import get_ports, select_serial_port, read_and_write_serial
 
-from angel.angel import Angel
-
 from server_image_reader import read_images
-from image_stitcher import OpenCVStitcher
+from utils.cv_image_stitcher import OpenCVStitcher
+from utils.custom_image_stitcher import CustomStitcher
 
 
 class GamerGui(QMainWindow):
@@ -79,6 +79,8 @@ class GamerGui(QMainWindow):
     center_predictions_sent_count = 0
     centroid_snapping = True
     picked_tl_label = None
+    coords = None
+    last_sent_data = None
 
     # doesn't exist unless on Windows
     if platform.system() == "Windows":
@@ -102,6 +104,7 @@ class GamerGui(QMainWindow):
         self.ui = Ui_MainWindow()
         self.ui.setupUi(self)
         self.statusBar().hide()
+        self.ui.gallery.setUniformItemSizes(True)  # free optimiation for qlistwidgets
 
         self.logger = self.setup_logging()
 
@@ -113,6 +116,7 @@ class GamerGui(QMainWindow):
         # Connect signals to slots
         self.ui.close_button.clicked.connect(self.window_close)
         self.ui.minimize_button.clicked.connect(self.window_minimize)
+        self.gallery_buffer = deque(maxlen=5)
         self.images_signal.connect(self.update_gallery)
 
         self.setup_ui()
@@ -283,20 +287,22 @@ class GamerGui(QMainWindow):
         image = cv_image_to_pixmap(frame_small)
         new_label.setPixmap(image)
         new_label.setMargin(5)
-
-        # now that we have the new_label, put it into the gallery by making a QListWidgetItem,
-        # inserting it into the gallery, and then setting its widget to the new_label
-        list_widget_item = QtWidgets.QListWidgetItem()
-        list_widget_item.setSizeHint(new_label.sizeHint())
-        self.ui.gallery.insertItem(0, list_widget_item)
-        self.ui.gallery.setItemWidget(list_widget_item, new_label)
+        if len(self.gallery_buffer) < 5:
+            self.gallery_buffer.append(new_label)
+            return
+        else:
+            for i in range(5):
+                new_label = self.gallery_buffer.popleft()
+                # now that we have the new_label, put it into the gallery by making a QListWidgetItem,
+                # inserting it into the gallery, and then setting its widget to the new_label
+                list_widget_item = QtWidgets.QListWidgetItem()
+                list_widget_item.setSizeHint(new_label.sizeHint())
+                self.ui.gallery.addItem(list_widget_item)
+                self.ui.gallery.setItemWidget(list_widget_item, new_label)
 
     def gallery_clicked(self, item: QtWidgets.QListWidgetItem):
         """When a gallery image is clicked, show the image in the main image area"""
         label: GalleryImage = self.ui.gallery.itemWidget(item)
-
-        # add a small delay to prevent double clicks
-        sleep(0.075)
 
         # tell other functions that we've picked this label
         self.picked_tl_label: GalleryImage = label
@@ -424,74 +430,59 @@ class GamerGui(QMainWindow):
         timestamp1 = widget1.timestamp
         timestamp2 = widget2.timestamp
 
-        coords = {}
         self.logger.info(f"timestamp for images 1 and 2: {timestamp1}, {timestamp2}")
-        coords["lat1"], coords["long1"] = self.redis.get_gps_data_from_timestamp(
-            timestamp1
-        )
-        coords["lat2"], coords["long2"] = self.redis.get_gps_data_from_timestamp(
-            timestamp2
-        )
+        lat1, long1 = self.redis.get_gps_data_from_timestamp(timestamp1)
+        lat2, long2 = self.redis.get_gps_data_from_timestamp(timestamp2)
 
         self.logger.info(
-            f"Lat, long for images 1 and 2: {coords['lat1']}, {coords['long1']}, {coords['lat2']}, {coords['long2']}"
+            f"Lat, long for images 1 and 2: {lat1}, {long1}, {lat2}, {long2}"
         )
-        if coords["lat1"] is None or coords["lat2"] is None:
+        if lat1 is None or lat2 is None:
             self.logger.warning(
                 "No GPS data found for one or both of the timestamps, can't run the X algorithm"
             )
             return
         # stitch images together, calculate gps coordinates of points, save to redis, send to minnie for verification
-        cv2.namedWindow("Click centroid and press enter if good, esc if bad")
-        cv2.namedWindow(
-            "Centers not found, best guess shown. Enter to accept, esc to exit"
-        )
-        stitcher_thread = Thread(
-            target=self.run_image_stitcher,
-            args=(
-                frame1,
-                frame2,
-                widget1,
-                coords,
-                self.stitcher_result_handler,
-            ),
-            daemon=True,
-        )
-        stitcher_thread.start()
 
-    def run_image_stitcher(self, frame1, frame2, widget1, coords, callback):
-        img_stitcher = OpenCVStitcher(frame1, frame2, self.logger)
-        (
-            stitched_image,
-            img_1_center,
-            img_2_center,
-            centroid_center,
-        ) = img_stitcher.stitch()
+        coords = dict(lat1=lat1, long1=long1, lat2=lat2, long2=long2)
+        self.coords = coords
+        self.frame1 = frame1
+        self.frame2 = frame2
+        self.run_cv_image_stitcher()
 
-        # Call the stitcher handler
-        callback(
-            stitched_image,
-            img_1_center,
-            img_2_center,
-            centroid_center,
-            widget1,
-            coords,
+    def run_cv_image_stitcher(self):
+        """Run cv image stitcher. If it fails, run custom stitcher. Since it makes a pyqt window to let us select a
+        centroid, give it a way to start the custom stitcher if it fails (panic_callback).
+        """
+        # fmt: off
+        img_stitcher = OpenCVStitcher(self.frame1, self.frame2, self.logger, callback=self.stitcher_result_handler,
+                                      panic_callback=self.run_custom_image_stitcher)
+        # fmt: on
+        centroid_selector = img_stitcher.stitch()
+        centroid_selector.show()
+        # keep a reference to the stitcher so it doesn't get garbage collected
+        self._centroid_selector = centroid_selector
+
+    def run_custom_image_stitcher(self):
+        # launch pyqt stitcher, pass it callback to call when done
+        stitcher = CustomStitcher(
+            self.frame1, self.frame2, callback=self.stitcher_result_handler
         )
+        stitcher.show()
+        self._stitcher = stitcher  # keep a reference to the stitcher so it doesn't get garbage collected
 
     def stitcher_result_handler(
         self,
-        stitched_image,
-        img_1_center,
-        img_2_center,
-        centroid_center,
-        widget1,
-        coords,
+        stitched_image: np.array,
+        img_1_center: tuple[int, int],
+        img_2_center: tuple[int, int],
+        centroid_center: tuple[int, int],
     ):
         reference_point1 = PixelGPS(
-            xy=img_1_center, lat=coords["lat1"], long=coords["long1"]
+            xy=img_1_center, lat=self.coords["lat1"], long=self.coords["long1"]
         )
         reference_point2 = PixelGPS(
-            xy=img_2_center, lat=coords["lat2"], long=coords["long2"]
+            xy=img_2_center, lat=self.coords["lat2"], long=self.coords["long2"]
         )
         unknown_point = PixelGPS(xy=centroid_center)
 
@@ -506,8 +497,6 @@ class GamerGui(QMainWindow):
         prediction_dict = {
             "lat": pred_lat,
             "long": pred_long,
-            "human": True,
-            "colour": widget1.colour,
             "name": target_name,
         }
         self.redis.publish("target_prediction", json.dumps(prediction_dict))
@@ -543,8 +532,10 @@ class GamerGui(QMainWindow):
             "top_right_gps_long": top_right.long,
             "composite_image": base64_image,
         }
+        self.last_sent_data = data
         self.minnie_pub.send_json(data)
         self.logger.info("Sent data to minnie")
+        self.coords = None
 
     def check_force_drop(self, value):
         if value == self.ui.force_drop_slider.maximum():
@@ -663,6 +654,13 @@ class GamerGui(QMainWindow):
 
         self.logger.info(f"{source} lat long set to {self.chosen_lat_long}")
 
+    def resend_minnie_data(self):
+        if self.last_sent_data is None:
+            self.logger.warning("No data to resend!")
+            return
+        self.minnie_pub.send_json(self.last_sent_data)
+        self.logger.info("Resent data to minnie")
+
 
 # A few helpers
 class GamerGuiKeyPressFilter(QObject):
@@ -706,6 +704,8 @@ class GamerGuiKeyPressFilter(QObject):
                 widget.logger.info(
                     f"Centroid snapping is now {'ON' if widget.centroid_snapping else 'OFF'}"
                 )
+            elif text == "r":
+                widget.resend_minnie_data()
         return False
 
 
