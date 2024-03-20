@@ -18,7 +18,7 @@ import redis
 import piexif
 import imutils
 import cv2
-from ubcaerodesign.helper import make_zmq_socket
+from ubcaerodesign.networking import make_zmq_socket
 
 
 def extract_metadata(file_path):

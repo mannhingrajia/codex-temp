@@ -3,10 +3,12 @@ import time
 import json
 import os
 
-from ubcaerodesign.helper import make_zmq_socket
+from ubcaerodesign.networking import make_zmq_socket
+from ubcaerodesign.logging_helper import get_logger
 
 
 def read_images(local, ground_sub_port):
+    logger = get_logger()
     img_count = 0
 
     redis_host = os.environ.get("redis_host", "127.0.0.1")
@@ -25,7 +27,7 @@ def read_images(local, ground_sub_port):
         try:
             data = ground_sub.recv_json()
         except Exception as e:
-            print(f"Ignoring Bad JSON: {e}")
+            logger.warning(f"Ignoring Bad JSON: {e}")
             continue
 
         # check type for img, imu, or gps
@@ -34,7 +36,7 @@ def read_images(local, ground_sub_port):
         if data_type == "img":
             # if it's an img packet, use redis to pubsub it to ggui
             if img_count % 100 == 0:
-                print(f"Received image {img_count}")
+                logger.info(f"Received image {img_count}")
             img_count += 1
             redis_inst.publish(
                 "image",

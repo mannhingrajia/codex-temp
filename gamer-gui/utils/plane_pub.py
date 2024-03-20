@@ -1,10 +1,8 @@
 # class to communicate with the plane, using zmq/server or serial, allowing us to send commands and change the plane's state
 import os
-import multiprocessing
 import json
 
-# just networking doesn't work for some reason
-from ubcaerodesign.helper import make_zmq_socket
+from ubcaerodesign.networking import make_zmq_socket
 
 from dotenv import load_dotenv
 import redis

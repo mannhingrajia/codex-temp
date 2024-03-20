@@ -46,7 +46,7 @@ from peripherals.camera import Camera
 from dotenv import load_dotenv
 from pathlib import Path
 
-from ubcaerodesign.helper import logging_config
+from ubcaerodesign.networking import get_logger
 
 
 class Plane:
@@ -74,28 +74,28 @@ class Plane:
         self.camera = Camera(self.zmq_queue, self.data_folder)
 
         if self.sensors.fake:
-            logging.info("Using randomly generated data, is the Pixhawk connected?")
+            self.logger.info("Using randomly generated data, is the Pixhawk connected?")
         if not self.servos:
-            logging.info("Couldn't connect to GPIO, is this running on a Pi?")
+            self.logger.info("Couldn't connect to GPIO, is this running on a Pi?")
 
         # Run state machine
         try:
             self.fly()
         except Exception as e:
-            logging.error(f"Exiting state machine. {e}")
+            self.logger.error(f"Exiting state machine. {e}")
             traceback.print_exc()
 
     def preflight_checks(self):
         """Calibrate altitude and starting sensor threads"""
-        logging.info("Performing preflight checks.")
+        self.logger.info("Performing preflight checks.")
         self.sensors.calibrate_altitude()
         self.sensors.read_data(self.zmq_queue)
-        logging.info("Sensor threads started.")
+        self.logger.info("Sensor threads started.")
 
     def fly(self):
         # Start state machine
         sm = StateMachine(self.state)
-        logging.info("Starting State Machine.")
+        self.logger.info("Starting State Machine.")
         self.preflight_checks()
 
         target_lat = None
@@ -106,7 +106,7 @@ class Plane:
             # Set self.state to sm.state
             if self.state != sm.state:
                 # Push plane state data packet to zmq queue
-                logging.info("State changed to " + str(sm.state)[7:])
+                self.logger.info("State changed to " + str(sm.state)[7:])
                 state_data = copy(self.config.state_format)
                 state_data["state"] = str(sm.state)[
                     7:
@@ -136,23 +136,23 @@ class Plane:
 
             elif self.state == States.GPS_AVAIL:
                 """Get GPS coordinates from command and arm PADA"""
-                logging.info("Got GPS coordinates, sending to PADA.")
+                self.logger.info("Got GPS coordinates, sending to PADA.")
                 sm.state = States.ARMING_PADA
 
             # Blocking until PADA is armed
             elif self.state == States.ARMING_PADA:
-                logging.info("Waiting for PADA to finish arming.")
+                self.logger.info("Waiting for PADA to finish arming.")
                 self.arm_pada(target_lat, target_long)
                 sm.state = States.READY
 
             elif self.state == States.READY:
-                logging.info("Dropping payload.")
+                self.logger.info("Dropping payload.")
                 if self.servos:
                     self.servos.drop()
                 sm.state = States.DROPPED
 
             elif self.state == States.DROPPED:
-                logging.info("PADA Dropped, continuing to collect data.")
+                self.logger.info("PADA Dropped, continuing to collect data.")
                 sm.state = States.COLLECT
 
             elif self.state == States.STOP:
@@ -186,14 +186,13 @@ class Plane:
             pass
 
         # Configure logging
-        # logging_config(file_name, log_stream, log_file=None, log_level=logging.INFO, add_handler=None)
-        logging_config(
+        self.logger = get_logger(
             sys.stdout,
             log_file,
             logging._nameToLevel[self.config.logging["level"].upper()],
         )
 
-        logging.info("Logging configured successfully.")
+        self.logger.info("Logging configured successfully.")
 
     def init_comms(self):
         """
@@ -202,11 +201,11 @@ class Plane:
         try:
             self.plane_pub = PlanePub(self.zmq_queue)
             self.plane_sub = PlaneSub()
-            logging.info("Sucessfully initialized communication nodes.")
+            self.logger.info("Sucessfully initialized communication nodes.")
 
         except Exception as e:
             traceback.print_exc()
-            logging.error(f"Error initializing sockets: {e}")
+            self.logger.error(f"Error initializing sockets: {e}")
             raise e
 
     def read_command(self):
@@ -217,18 +216,18 @@ class Plane:
         try:
             message = self.plane_sub.read()
             if message:
-                logging.info(f"Received message from ground: {message}")
+                self.logger.info(f"Received message from ground: {message}")
             return message
 
         except Exception as e:
-            logging.warning(f"Error reading ground message: {e}")
+            self.logger.warning(f"Error reading ground message: {e}")
             traceback.print_exc()
             return None
 
     def arm_pada(self, target_lat, target_long):
         self.pada = Pada()
         self.pada.arm_pada()
-        logging.info("Arming PADA.")
+        self.logger.info("Arming PADA.")
 
 
 if __name__ == "__main__":

@@ -11,8 +11,8 @@ import serial
 import redis
 import serial.tools.list_ports
 
-from ubcaerodesign.helper import make_zmq_socket
-from ubcaerodesign.helper import logging_config
+from ubcaerodesign.networking import make_zmq_socket
+from ubcaerodesign.logging_helper import get_logger
 
 gps_keys = ["alt", "lat", "lon", "time"]
 
@@ -76,11 +76,7 @@ def setup_serial_redis_logger_zmq(serial_port, baud_rate):
     )
 
     # logging_config(log_stream, log_file=None, log_level=logging.INFO, add_handler=None)
-    logging_config(
-        sys.stdout,
-    )
-
-    logger = logging.getLogger("SerialRadio")
+    logger = get_logger()
 
     # zmq publisher to give altitudes to Icarus, see codex/icarus/server.js for the subscriber
     icarus_publisher = make_zmq_socket(

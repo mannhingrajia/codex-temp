@@ -32,6 +32,8 @@ from PySide6.QtWidgets import (
     QApplication,
 )
 import redis
+from ubcaerodesign.networking import make_zmq_socket
+from ubcaerodesign.logging_helper import get_logger
 
 # local imports
 import utils.plane_pub as plane_pub
@@ -47,7 +49,7 @@ from utils.image_helper import (
     image_to_base64,
 )
 import utils.redis_helper as redis_helper
-from ubcaerodesign.helper import make_zmq_socket
+
 
 from ui_gamergui import Ui_MainWindow
 from serial_radio import get_ports, select_serial_port, read_and_write_serial
@@ -56,8 +58,6 @@ from angel.angel import Angel
 
 from server_image_reader import read_images
 from image_stitcher import OpenCVStitcher
-
-from ubcaerodesign.helper import logging_config
 
 
 class GamerGui(QMainWindow):
@@ -202,14 +202,13 @@ class GamerGui(QMainWindow):
 
         # initialize logging to log to log file, stdout, and the log area of ui
         # logging_config(log_stream, log_file=None, log_level=logging.INFO, add_handler=None)
-        logging_config(
+        logger = get_logger(
             sys.stderr,
             log_file,
-            logging.INFO,
-            QPlainTextEditLogger(self.ui.logging_scroll_container),
+            extra_handlers=[QPlainTextEditLogger(self.ui.logging_scroll_container)],
         )
 
-        return logging.getLogger()
+        return logger
 
     # the principal functions below are laid out somewhat in the order in which images go through Gamer GUI
     def read_images_to_buffer(self):
@@ -222,7 +221,7 @@ class GamerGui(QMainWindow):
             try:
                 for message in self.listener.listen():
                     if message.get("data") == 1:
-                        print("Skipped starter messages from redis pubsub")
+                        self.logger.info("Skipped starter messages from redis pubsub")
                         continue
                     image_dict = json.loads(message.get("data"))
                     image = np.asarray(image_dict.get("image"), dtype="uint8")
