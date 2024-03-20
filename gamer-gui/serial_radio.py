@@ -1,7 +1,7 @@
 """
 Serial data reading for receiving flight data from the plane and sending commands over serial radio from the plane.
 """
-
+import os
 import json
 import logging
 import sys
@@ -11,7 +11,8 @@ import serial
 import redis
 import serial.tools.list_ports
 
-from ubcaerodesign.networking import make_zmq_socket
+from ubcaerodesign.helper import make_zmq_socket
+from ubcaerodesign.helper import logging_config
 
 gps_keys = ["alt", "lat", "lon", "time"]
 
@@ -74,14 +75,11 @@ def setup_serial_redis_logger_zmq(serial_port, baud_rate):
         health_check_interval=30,
     )
 
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s:%(msecs)03d [%(filename)s - %(levelname)s] \t\t %(message)s",
-        datefmt="%Y-%m-%d %H:%M:%S",
-        handlers=[
-            logging.StreamHandler(sys.stdout),
-        ],
+    # logging_config(log_stream, log_file=None, log_level=logging.INFO, add_handler=None)
+    logging_config(
+        sys.stdout,
     )
+
     logger = logging.getLogger("SerialRadio")
 
     # zmq publisher to give altitudes to Icarus, see codex/icarus/server.js for the subscriber

@@ -5,6 +5,7 @@ select the centroid of targets to send to some algorithm.
 """
 
 # Python built-ins
+import os
 import copy
 import datetime
 import logging
@@ -46,7 +47,7 @@ from utils.image_helper import (
     image_to_base64,
 )
 import utils.redis_helper as redis_helper
-from ubcaerodesign.networking import make_zmq_socket
+from ubcaerodesign.helper import make_zmq_socket
 
 from ui_gamergui import Ui_MainWindow
 from serial_radio import get_ports, select_serial_port, read_and_write_serial
@@ -55,6 +56,8 @@ from angel.angel import Angel
 
 from server_image_reader import read_images
 from image_stitcher import OpenCVStitcher
+
+from ubcaerodesign.helper import logging_config
 
 
 class GamerGui(QMainWindow):
@@ -193,20 +196,19 @@ class GamerGui(QMainWindow):
         if not logs_dir.exists():
             logs_dir.mkdir()
 
-        log_path = logs_dir / (
+        log_file = logs_dir / (
             datetime.datetime.now().strftime("%m-%d-%Y, %H_%M_%S") + ".log"
         )
 
         # initialize logging to log to log file, stdout, and the log area of ui
-        logging.basicConfig(
-            level=logging.INFO,
-            format="%(asctime)s [%(levelname)s] %(message)s",
-            handlers=[
-                logging.FileHandler(log_path),
-                logging.StreamHandler(),
-                QPlainTextEditLogger(self.ui.logging_scroll_container),
-            ],
+        # logging_config(log_stream, log_file=None, log_level=logging.INFO, add_handler=None)
+        logging_config(
+            sys.stderr,
+            log_file,
+            logging.INFO,
+            QPlainTextEditLogger(self.ui.logging_scroll_container),
         )
+
         return logging.getLogger()
 
     # the principal functions below are laid out somewhat in the order in which images go through Gamer GUI

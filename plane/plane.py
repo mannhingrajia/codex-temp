@@ -46,6 +46,8 @@ from peripherals.camera import Camera
 from dotenv import load_dotenv
 from pathlib import Path
 
+from ubcaerodesign.helper import logging_config
+
 
 class Plane:
     def __init__(self):
@@ -184,14 +186,11 @@ class Plane:
             pass
 
         # Configure logging
-        logging.basicConfig(
-            level=logging._nameToLevel[self.config.logging["level"].upper()],
-            format="%(asctime)s:%(msecs)03d [%(filename)s - %(levelname)s] \t\t %(message)s",
-            datefmt="%Y-%m-%d %H:%M:%S",
-            handlers=[
-                logging.FileHandler(log_file),
-                logging.StreamHandler(sys.stdout),
-            ],
+        # logging_config(file_name, log_stream, log_file=None, log_level=logging.INFO, add_handler=None)
+        logging_config(
+            sys.stdout,
+            log_file,
+            logging._nameToLevel[self.config.logging["level"].upper()],
         )
 
         logging.info("Logging configured successfully.")

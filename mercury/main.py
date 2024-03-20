@@ -12,7 +12,7 @@ import redis
 import zmq
 from dotenv import load_dotenv
 
-from ubcaerodesign.networking import make_zmq_socket
+from ubcaerodesign.helper import make_zmq_socket
 
 # if running with python test.py --local, we set remote_server with docker compose instead of dotenv
 if "remote_server" not in os.environ:
