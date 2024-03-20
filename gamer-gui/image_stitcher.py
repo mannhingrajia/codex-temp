@@ -206,6 +206,7 @@ class OpenCVStitcher:
                 img1_center_xy = reddest_pixel
                 img2_center_xy = bluest_pixel
             else:
+                cv2.destroyAllWindows()
                 raise CantOpenCVStitchError("Centers not found")
 
         if output is None and output2 is None:

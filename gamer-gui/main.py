@@ -425,19 +425,42 @@ class GamerGui(QMainWindow):
         timestamp1 = widget1.timestamp
         timestamp2 = widget2.timestamp
 
+        coords = {}
         self.logger.info(f"timestamp for images 1 and 2: {timestamp1}, {timestamp2}")
-        lat1, long1 = self.redis.get_gps_data_from_timestamp(timestamp1)
-        lat2, long2 = self.redis.get_gps_data_from_timestamp(timestamp2)
+        coords["lat1"], coords["long1"] = self.redis.get_gps_data_from_timestamp(
+            timestamp1
+        )
+        coords["lat2"], coords["long2"] = self.redis.get_gps_data_from_timestamp(
+            timestamp2
+        )
 
         self.logger.info(
-            f"Lat, long for images 1 and 2: {lat1}, {long1}, {lat2}, {long2}"
+            f"Lat, long for images 1 and 2: {coords['lat1']}, {coords['long1']}, {coords['lat2']}, {coords['long2']}"
         )
-        if lat1 is None or lat2 is None:
+        if coords["lat1"] is None or coords["lat2"] is None:
             self.logger.warning(
                 "No GPS data found for one or both of the timestamps, can't run the X algorithm"
             )
             return
         # stitch images together, calculate gps coordinates of points, save to redis, send to minnie for verification
+        cv2.namedWindow("Click centroid and press enter if good, esc if bad")
+        cv2.namedWindow(
+            "Centers not found, best guess shown. Enter to accept, esc to exit"
+        )
+        stitcher_thread = Thread(
+            target=self.run_image_stitcher,
+            args=(
+                frame1,
+                frame2,
+                widget1,
+                coords,
+                self.stitcher_result_handler,
+            ),
+            daemon=True,
+        )
+        stitcher_thread.start()
+
+    def run_image_stitcher(self, frame1, frame2, widget1, coords, callback):
         img_stitcher = OpenCVStitcher(frame1, frame2, self.logger)
         (
             stitched_image,
@@ -445,15 +468,32 @@ class GamerGui(QMainWindow):
             img_2_center,
             centroid_center,
         ) = img_stitcher.stitch()
-        if img_1_center is None or img_2_center is None or centroid_center is None:
-            # waiting on Ethan's code to fix this
-            self.logger.warning(
-                "Couldn't find centers for one or both images, not committing staged images!"
-            )
-            return
 
-        reference_point1 = PixelGPS(xy=img_1_center, lat=lat1, long=long1)
-        reference_point2 = PixelGPS(xy=img_2_center, lat=lat2, long=long2)
+        # Call the stitcher handler
+        callback(
+            stitched_image,
+            img_1_center,
+            img_2_center,
+            centroid_center,
+            widget1,
+            coords,
+        )
+
+    def stitcher_result_handler(
+        self,
+        stitched_image,
+        img_1_center,
+        img_2_center,
+        centroid_center,
+        widget1,
+        coords,
+    ):
+        reference_point1 = PixelGPS(
+            xy=img_1_center, lat=coords["lat1"], long=coords["long1"]
+        )
+        reference_point2 = PixelGPS(
+            xy=img_2_center, lat=coords["lat2"], long=coords["long2"]
+        )
         unknown_point = PixelGPS(xy=centroid_center)
 
         pred_lat, pred_long = calculate_unknown_gps_point(
