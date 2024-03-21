@@ -493,7 +493,7 @@ class GamerGui(QMainWindow):
         self.logger.info(f"Prediction {target_name}: {[pred_lat, pred_long]}")
         if not gps.gps_make_sense(pred_lat, pred_long):
             self.logger.warning(f"Prediction {[pred_lat, pred_long]} is not sensible!")
-        pred_lat, pred_long = gps.lat_long_to_degrees_e7(pred_lat, pred_long)
+        pred_lat, pred_long = gps.lat_long_to_degrees_not_e7(pred_lat, pred_long)
         prediction_dict = {
             "lat": pred_lat,
             "long": pred_long,
@@ -501,7 +501,6 @@ class GamerGui(QMainWindow):
         }
         self.redis.publish("target_prediction", json.dumps(prediction_dict))
         self.redis.hset("target_prediction", target_name, json.dumps(prediction_dict))
-        self.predictions_sent_count += 1
 
         # convert to PIL image
         base64_image, width, height = image_to_base64(stitched_image)
@@ -520,22 +519,22 @@ class GamerGui(QMainWindow):
         )
 
         data = {
-            "ref1_gps_lat": reference_point1.lat,
-            "ref1_gps_long": reference_point1.long,
-            "ref2_gps_lat": reference_point2.lat,
-            "ref2_gps_long": reference_point2.long,
             "top_left_gps_lat": top_left.lat,
             "top_left_gps_long": top_left.long,
             "bottom_left_gps_lat": bottom_left.lat,
             "bottom_left_gps_long": bottom_left.long,
             "top_right_gps_lat": top_right.lat,
             "top_right_gps_long": top_right.long,
+            "predict_gps_lat": pred_lat,
+            "predict_gps_long": pred_long,
             "composite_image": base64_image,
+            "predict_count": self.predictions_sent_count,
         }
         self.last_sent_data = data
         self.minnie_pub.send_json(data)
         self.logger.info("Sent data to minnie")
         self.coords = None
+        self.predictions_sent_count += 1
 
     def check_force_drop(self, value):
         if value == self.ui.force_drop_slider.maximum():
