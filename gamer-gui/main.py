@@ -456,7 +456,7 @@ class GamerGui(QMainWindow):
         """
         # fmt: off
         img_stitcher = OpenCVStitcher(self.frame1, self.frame2, self.logger, callback=self.stitcher_result_handler,
-                                      panic_callback=self.run_custom_image_stitcher)
+                                      panic_run_custom=self.run_custom_image_stitcher)
         # fmt: on
         centroid_selector = img_stitcher.stitch()
         centroid_selector.show()
