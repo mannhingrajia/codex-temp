@@ -13,7 +13,7 @@ import zmq
 import multiprocessing as mp
 import os
 
-from ubcaerodesign.helper import make_zmq_socket
+from ubcaerodesign.networking import make_zmq_socket
 
 
 def port_echo(name, sub_port, pub_port, pub_ip="0.0.0.0", local=False):

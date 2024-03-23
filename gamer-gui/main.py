@@ -458,10 +458,18 @@ class GamerGui(QMainWindow):
         img_stitcher = OpenCVStitcher(self.frame1, self.frame2, self.logger, callback=self.stitcher_result_handler,
                                       panic_run_custom=self.run_custom_image_stitcher)
         # fmt: on
-        centroid_selector = img_stitcher.stitch()
-        centroid_selector.show()
-        # keep a reference to the stitcher so it doesn't get garbage collected
-        self._centroid_selector = centroid_selector
+        try:
+            centroid_selector = img_stitcher.stitch()
+        except Exception as e:
+            self.logger.error(
+                f"Unexpected stitcher fail: {e}, running custom stitcher in case"
+            )
+            self.run_custom_image_stitcher()
+            return
+        if centroid_selector is not None:
+            centroid_selector.show()
+            # keep a reference to the stitcher so it doesn't get garbage collected
+            self._centroid_selector = centroid_selector
 
     def run_custom_image_stitcher(self):
         # launch pyqt stitcher, pass it callback to call when done

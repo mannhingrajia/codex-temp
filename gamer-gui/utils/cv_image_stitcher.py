@@ -90,6 +90,8 @@ class OpenCVStitcher:
         if status != cv2.STITCHER_OK and status2 != cv2.STITCHER_OK:
             self.logger.info("Stitching failed for both combinations of images")
             self.panic_run_custom()
+            return None
+
         else:
             self.logger.info(f"Stitching passed: {status == 0}, {status2 == 0}")
 
@@ -97,7 +99,7 @@ class OpenCVStitcher:
         if output is None and output2 is None:
             self.logger.info("No output image was made, stitching failed")
             self.panic_run_custom()
-
+            return None
         # track reddest and bluest pixels to see if they were wrong when stitcher fails to find centers
         # Get the height and width of the image
         if output is not None:
@@ -118,6 +120,7 @@ class OpenCVStitcher:
             # if they're not automatically found, panic
             self.logger.info(f"Centers not found: {img1_center_xy}, {img2_center_xy}")
             self.panic_run_custom()
+            return None
 
         output_image = output if output is not None else output2
         # Display the image with the dot
@@ -236,7 +239,9 @@ class PyQTCentroidUI(QMainWindow):
         self.scene.addItem(self.item_1)
         self.item_1.setPos(0, 0)  # image 1 at bottom
         # Set window title
-        self.setWindowTitle("Click on the centroid and then enter")
+        self.setWindowTitle(
+            "Click on the centroid and then enter, or esc if centers are bad"
+        )
         # make window twice the height of one of the images
         self.resize(pixmap.width(), pixmap.height())
 
@@ -261,7 +266,7 @@ class PyQTCentroidUI(QMainWindow):
     def update_info_label(self):
         """Update the info label with the current state of the app (centroid)."""
         self.info_label.setText(
-            f"im1_center: {self.im_1_center}, im2_center: {self.im_2_center, }centroid: {self.centroid_center}"
+            f"im1_center: {self.im_1_center}, im2_center: {self.im_2_center}, centroid: {self.centroid_center}"
         )
 
     def keyPressEvent(self, event):

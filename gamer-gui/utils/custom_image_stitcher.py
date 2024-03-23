@@ -152,6 +152,25 @@ class CustomGraphicsObject(QGraphicsPixmapItem):
         self.setScale(scale_factor)
 
 
+def crop_black_out(image):
+    """Crops black part out of composite image."""
+    height, width, _ = image.shape
+    # crop the image to the highest line that is all black
+    # find the last line that is all black
+    black_region = image[
+        : height // 2 - 1, 10 : width - 10, :
+    ]  # padding on sides to avoid gray side edges, also
+    # search above the middle line because the boundary between images is black
+    black_mask = np.all(black_region == [0, 0, 0, 255], axis=2)
+    summed = np.sum(black_mask, axis=1)
+    # reverse so argmax finds the last line, otherwise there are ties and it takes the first line
+    summed = summed[::-1]
+    last_black_line = (
+        height // 2 - 1 - np.argmax(summed)
+    )  # subtract from middle to account for reversal we just did
+    return image[last_black_line:, :, :]
+
+
 class CustomStitcher(QMainWindow):
     """Custom image stitcher that allows rotation, scale and translation of the image 2, and labelling of centers."""
 
@@ -200,7 +219,7 @@ class CustomStitcher(QMainWindow):
         self.item_2.setPos(0, 0)  # image 2 at top
 
         # Set window title
-        self.setWindowTitle("Composite image stitcher")
+        self.setWindowTitle("Composite image stitcher. Controls: R, S, 1, 2, 3, Enter")
         # make window twice the height of one of the images
         self.resize(pixmap_1.width(), pixmap_1.height() * 2)
 
@@ -285,6 +304,7 @@ class CustomStitcher(QMainWindow):
         # Create a numpy array from the image data
         np_image = bytearray(ptr)
         cv_image = np.array(np_image).reshape(height, width, 4)
+        cv_image = crop_black_out(cv_image)
         # Convert the image from RGBA to BGR (OpenCV format)
         cv_image_bgr = cv2.cvtColor(cv_image, cv2.COLOR_RGBA2BGRA)
         # Display the captured image using OpenCV
