@@ -25,7 +25,7 @@ from collections import deque
 import cv2
 import numpy as np
 from PySide6 import QtCore, QtWidgets, QtGui
-from PySide6.QtCore import QObject, QEvent, Qt
+from PySide6.QtCore import QObject, QEvent, Qt, QPoint
 from PySide6.QtGui import QPalette, QColor, QPixmap
 from PySide6.QtWidgets import (
     QLabel,
@@ -77,6 +77,7 @@ class GamerGui(QMainWindow):
     chosen_lat_long = None
     predictions_sent_count = 0
     center_predictions_sent_count = 0
+    offset = None
     centroid_snapping = True
     picked_tl_label = None
     coords = None
@@ -92,8 +93,6 @@ class GamerGui(QMainWindow):
         super(GamerGui, self).__init__(parent=parent)
         self.setWindowFlag(Qt.FramelessWindowHint)  # deletes entire title bar
 
-        self.window_title = QLabel("UBC AeroDesign Gamer GUI", self)
-
         self.showNormal()  # if we're fullscreen, popups from image stitching won't show properly
         self.showMaximized()  # fill screen, allow opencv popup
 
@@ -104,7 +103,7 @@ class GamerGui(QMainWindow):
         self.ui = Ui_MainWindow()
         self.ui.setupUi(self)
         self.statusBar().hide()
-        self.ui.gallery.setUniformItemSizes(True)  # free optimiation for qlistwidgets
+        self.ui.gallery.setUniformItemSizes(True)  # free optimization for qlistwidgets
 
         self.logger = self.setup_logging()
 
@@ -164,6 +163,25 @@ class GamerGui(QMainWindow):
         )  # if publishing to serial
 
         self.logger.info("GamerGUI initialized")
+
+    def mousePressEvent(self, event):
+        """Allow dragging of the window by dragging on the title bar."""
+        if event.buttons() == Qt.LeftButton and self.ui.textlogo.underMouse():
+            self.offset = QPoint(event.position().x(), event.position().y())
+
+    def mouseMoveEvent(self, event):
+        """Combined with above, allows dragging."""
+        # check if the mouse is under the qhboxlayout calle titlebar_area
+        if (
+            event.buttons() == Qt.LeftButton
+            and self.ui.textlogo.underMouse()
+            and self.offset is not None
+        ):
+            self.move(
+                self.pos()
+                + QPoint(event.scenePosition().x(), event.scenePosition().y())
+                - self.offset
+            )
 
     def setup_ui(self):
         """Setup UI to have correct event listeners, button clicks, options etc."""
@@ -262,6 +280,7 @@ class GamerGui(QMainWindow):
             self.timestamp = timestamp
             self.frame = frame
             self.images_signal.emit()
+            sleep(0.1)
 
     @QtCore.Slot()
     def update_gallery(self):

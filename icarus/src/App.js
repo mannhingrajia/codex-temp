@@ -7,8 +7,8 @@ function App() {
 
   // this hook is what changes the data on the screen
   const [airData, setAirData] = useState({
-    aircraft_alt: 1000,
-    pada_alt: 1000,
+    aircraft_alt: 0,
+    pada_alt: 0,
     pada_dropped: false,
     lag: 0
   });
