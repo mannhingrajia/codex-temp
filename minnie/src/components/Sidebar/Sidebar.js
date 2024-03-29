@@ -55,7 +55,7 @@ const Sidebar = ({ onKeySelection, newSidebarKeys }) => {
           const message = `${storedData.predict.lat}, ${storedData.predict.lng}`
           return (
             <li key={key} onClick={() => handleKeyClick(key, message)}>
-              {copiedKey === key ? '✓ Copied!' : `g${storedData.predict_count}`}
+              {copiedKey === key ? '✓ Copied!' : `G${storedData.predict_count}`}
             </li>
           );
         })}

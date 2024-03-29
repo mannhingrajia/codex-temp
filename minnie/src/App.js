@@ -32,8 +32,8 @@ const App = () => {
   // Render the LeafletMap and Sidebar components
   return (
     <div className="App">
-      <LeafletMap selectedKey={selectedKey} onNewKeysAdded={handleSidebarKeysRefresh} />
       <Sidebar onKeySelection={handleKeySelection} newSidebarKeys={newSidebarKeys} />
+      <LeafletMap selectedKey={selectedKey} onNewKeysAdded={handleSidebarKeysRefresh} />
     </div>
   );
 };
