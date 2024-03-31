@@ -52,10 +52,11 @@ def port_echo(name, sub_port, pub_port, pub_ip="0.0.0.0", local=False):
             count += 1
 
             # The count we print here is not accurate as we never unpack the BSON object to grab the id.
-            print(f"{name} - Received data point {count}", flush=True)
 
             if data is not None:
                 pub.send(data, copy=False)
+                if count % 10 == 0:
+                    print(f"{name} - Received and sent data point {count}", flush=True)
 
         except KeyboardInterrupt as e:
             print("closing zmq")
@@ -75,13 +76,13 @@ if __name__ == "__main__":
 
     # fmt: off
     # send data from plane to ground
-    print(f"Host ip is {os.environ['host_ip']}, local is {local}")
+    print(f"Host ip is {os.environ.get('host_ip')}, local is {local}")
     data_server = mp.Process(  # publish to gamer gui if local. Otherwise, 0.0.0.0 is used
-        target=port_echo, args=("server plane-to-ground", 5555, 5557, os.environ["host_ip"], local)
+        target=port_echo, args=("server plane-to-ground", 5555, 5557, os.environ.get("host_ip"), local)
     )
     if local:
         command_server = mp.Process(  # connect to computer's public IP
-                target=port_echo, args=("server ground-to-plane", 5558, 5556, os.environ["host_ip"], local),
+                target=port_echo, args=("server ground-to-plane", 5558, 5556, os.environ.get("host_ip"), local),
         )
     else:
         command_server = mp.Process(  # bind to 0.0.0.0
