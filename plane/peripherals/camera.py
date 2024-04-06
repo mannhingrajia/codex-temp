@@ -5,11 +5,15 @@ import logging
 import imutils
 from copy import copy
 from datetime import datetime
-from utilities.config import Config
 from pathlib import Path
 import time
 import atexit
 import getpass
+import sys
+from picamera2 import Picamera2, Preview
+
+sys.path.append(str(Path(__file__).resolve().parent.parent))
+from utilities.config import Config
 
 JPEG_QUALITY = 80
 
@@ -35,30 +39,36 @@ def add_name_to_image(image):
 
 
 class Camera:
-    def __init__(self, zmq_queue, data_folder):
+    def __init__(self, data_folder):
         self.config = Config()
         self.use_camera = self.config.camera["use_camera"]
         self.show_images = self.config.camera["show_images"]
         self.image_format = self.config.img_format
         self.display_size = self.config.camera["display_size"]
-
-        self.image_count = 0
-        self.zmq_queue = zmq_queue
         self.data_folder = data_folder
+        self.image_count = 0
 
         if self.use_camera:
             camera_source = self.config.camera["camera_source"]
+            self.cap = Picamera2()
+            camera_config = self.cap.create_still_configuration(
+                main={"size": (960, 540)}
+            )
+            self.cap.configure(camera_config)
+            self.cap.start()
         else:
             camera_source = str(
                 Path(__file__).resolve().parent.parent
                 / self.config.camera["video_file"].lower()
             )
 
-        self.cap = cv2.VideoCapture(camera_source)
+        self.cap = Picamera2()
+        self.cap.start()
         atexit.register(self.dispose)
 
     def read_image(self):
-        ret, frame = self.cap.read()
+        frame = self.cap.capture_array()
+        ret = False if frame is None else True
 
         # Loop fake video if not a webcam
         if not ret and not self.use_camera:
@@ -89,7 +99,7 @@ class Camera:
             cv2.waitKey(1)
 
         # Resize image from 1080x1920p to 540x960p
-        frame = imutils.resize(frame, width=384)
+        # frame = imutils.resize(frame, width=384)
 
         if not self.use_camera:
             # add name to image, so we know who is using the server
@@ -105,10 +115,22 @@ class Camera:
         img_data = copy(self.image_format)
         img_data["image"] = jpg_buffer.tolist()
         img_data["timestamp"] = time.time_ns() // 1000000
-        self.zmq_queue.put(img_data)
         self.image_count += 1
+
+        return img_data
 
     def dispose(self):
         # Release unmanaged resources
-        self.cap.release()
+        # self.cap.release()
         cv2.destroyAllWindows()
+
+
+if __name__ == "__main__":
+    cam = Camera("./")
+
+    while True:
+        try:
+            image = cam.read_image()
+            print(image["timestamp"])
+        except Exception as e:
+            print(e)

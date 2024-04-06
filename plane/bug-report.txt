@@ -1,0 +1,1018 @@
+--------------------------------------------------------------------------------
+libcamera-apps Bug Report
+--------------------------------------------------------------------------------
+Date: 15-03-2024 (14:10:54)
+Command: /usr/bin/camera-bug-report
+
+--------------------------------------------------------------------------------
+Hardware information
+--------------------------------------------------------------------------------
+** hostname **
+raspberrypi
+
+** cat /proc/cpuinfo **
+processor	: 0
+BogoMIPS	: 108.00
+Features	: fp asimd evtstrm crc32 cpuid
+CPU implementer	: 0x41
+CPU architecture: 8
+CPU variant	: 0x0
+CPU part	: 0xd08
+CPU revision	: 3
+
+processor	: 1
+BogoMIPS	: 108.00
+Features	: fp asimd evtstrm crc32 cpuid
+CPU implementer	: 0x41
+CPU architecture: 8
+CPU variant	: 0x0
+CPU part	: 0xd08
+CPU revision	: 3
+
+processor	: 2
+BogoMIPS	: 108.00
+Features	: fp asimd evtstrm crc32 cpuid
+CPU implementer	: 0x41
+CPU architecture: 8
+CPU variant	: 0x0
+CPU part	: 0xd08
+CPU revision	: 3
+
+processor	: 3
+BogoMIPS	: 108.00
+Features	: fp asimd evtstrm crc32 cpuid
+CPU implementer	: 0x41
+CPU architecture: 8
+CPU variant	: 0x0
+CPU part	: 0xd08
+CPU revision	: 3
+
+Hardware	: BCM2835
+Revision	: d03115
+Serial		: 100000005afdb582
+Model		: Raspberry Pi 4 Model B Rev 1.5
+
+--------------------------------------------------------------------------------
+Configuration
+--------------------------------------------------------------------------------
+** cat /boot/cmdline.txt **
+console=tty1 root=PARTUUID=57fe4155-02 rootfstype=ext4 fsck.repair=yes rootwait quiet splash plymouth.ignore-serial-consoles
+** cat /boot/config.txt **
+# For more options and information see
+# http://rpf.io/configtxt
+# Some settings may impact device functionality. See link above for details
+
+# uncomment if you get no picture on HDMI for a default "safe" mode
+#hdmi_safe=1
+
+# uncomment the following to adjust overscan. Use positive numbers if console
+# goes off screen, and negative if there is too much border
+#overscan_left=16
+#overscan_right=16
+#overscan_top=16
+#overscan_bottom=16
+
+# uncomment to force a console size. By default it will be display's size minus
+# overscan.
+#framebuffer_width=1280
+#framebuffer_height=720
+
+# uncomment if hdmi display is not detected and composite is being output
+#hdmi_force_hotplug=1
+
+# uncomment to force a specific HDMI mode (this will force VGA)
+#hdmi_group=1
+#hdmi_mode=1
+
+# uncomment to force a HDMI mode rather than DVI. This can make audio work in
+# DMT (computer monitor) modes
+#hdmi_drive=2
+
+# uncomment to increase signal to HDMI, if you have interference, blanking, or
+# no display
+#config_hdmi_boost=4
+
+# uncomment for composite PAL
+#sdtv_mode=2
+
+#uncomment to overclock the arm. 700 MHz is the default.
+#arm_freq=800
+
+# Uncomment some or all of these to enable the optional hardware interfaces
+#dtparam=i2c_arm=on
+#dtparam=i2s=on
+#dtparam=spi=on
+
+# Uncomment this to enable infrared communication.
+#dtoverlay=gpio-ir,gpio_pin=17
+#dtoverlay=gpio-ir-tx,gpio_pin=18
+dtoverlay=disable-bt
+# Additional overlays and parameters are documented /boot/overlays/README
+
+# Enable audio (loads snd_bcm2835)
+dtparam=audio=on
+
+# Automatically load overlays for detected cameras
+camera_auto_detect=1
+
+# Automatically load overlays for detected DSI displays
+display_auto_detect=1
+
+# Enable DRM VC4 V3D driver
+dtoverlay=vc4-kms-v3d
+max_framebuffers=2
+
+# Run in 64-bit mode
+arm_64bit=1
+
+# Disable compensation for displays with overscan
+disable_overscan=1
+
+[cm4]
+# Enable host mode on the 2711 built-in XHCI USB controller.
+# This line should be removed if the legacy DWC2 controller is required
+# (e.g. for USB device mode) or if USB support is not required.
+otg_mode=1
+
+[all]
+
+[pi4]
+dtoverlay=imx708
+# Run as fast as firmware / board allows
+arm_boost=1
+
+[all]
+enable_uart=1
+gpu_mem=128
+
+--------------------------------------------------------------------------------
+Logs
+--------------------------------------------------------------------------------
+** dmesg **
+[    0.000000] Booting Linux on physical CPU 0x0000000000 [0x410fd083]
+[    0.000000] Linux version 6.1.21-v8+ (dom@buildbot) (aarch64-linux-gnu-gcc-8 (Ubuntu/Linaro 8.4.0-3ubuntu1) 8.4.0, GNU ld (GNU Binutils for Ubuntu) 2.34) #1642 SMP PREEMPT Mon Apr  3 17:24:16 BST 2023
+[    0.000000] random: crng init done
+[    0.000000] Machine model: Raspberry Pi 4 Model B Rev 1.5
+[    0.000000] efi: UEFI not found.
+[    0.000000] Reserved memory: created CMA memory pool at 0x000000000ec00000, size 512 MiB
+[    0.000000] OF: reserved mem: initialized node linux,cma, compatible id shared-dma-pool
+[    0.000000] Zone ranges:
+[    0.000000]   DMA      [mem 0x0000000000000000-0x000000003fffffff]
+[    0.000000]   DMA32    [mem 0x0000000040000000-0x00000000ffffffff]
+[    0.000000]   Normal   [mem 0x0000000100000000-0x00000001ffffffff]
+[    0.000000] Movable zone start for each node
+[    0.000000] Early memory node ranges
+[    0.000000]   node   0: [mem 0x0000000000000000-0x0000000037ffffff]
+[    0.000000]   node   0: [mem 0x0000000040000000-0x00000000fbffffff]
+[    0.000000]   node   0: [mem 0x0000000100000000-0x00000001ffffffff]
+[    0.000000] Initmem setup node 0 [mem 0x0000000000000000-0x00000001ffffffff]
+[    0.000000] On node 0, zone Normal: 16384 pages in unavailable ranges
+[    0.000000] percpu: Embedded 29 pages/cpu s78504 r8192 d32088 u118784
+[    0.000000] pcpu-alloc: s78504 r8192 d32088 u118784 alloc=29*4096
+[    0.000000] pcpu-alloc: [0] 0 [0] 1 [0] 2 [0] 3 
+[    0.000000] Detected PIPT I-cache on CPU0
+[    0.000000] CPU features: detected: Spectre-v2
+[    0.000000] CPU features: detected: Spectre-v3a
+[    0.000000] CPU features: detected: Spectre-v4
+[    0.000000] CPU features: detected: Spectre-BHB
+[    0.000000] CPU features: kernel page table isolation forced ON by KASLR
+[    0.000000] CPU features: detected: Kernel page table isolation (KPTI)
+[    0.000000] CPU features: detected: ARM erratum 1742098
+[    0.000000] CPU features: detected: ARM errata 1165522, 1319367, or 1530923
+[    0.000000] alternatives: applying boot alternatives
+[    0.000000] Built 1 zonelists, mobility grouping on.  Total pages: 2015744
+[    0.000000] Kernel command line: coherent_pool=1M 8250.nr_uarts=1 snd_bcm2835.enable_headphones=0 snd_bcm2835.enable_headphones=1 snd_bcm2835.enable_hdmi=1 snd_bcm2835.enable_hdmi=0  smsc95xx.macaddr=D8:3A:DD:6E:26:F9 vc_mem.mem_base=0x3ec00000 vc_mem.mem_size=0x40000000  console=tty1 root=PARTUUID=57fe4155-02 rootfstype=ext4 fsck.repair=yes rootwait quiet splash plymouth.ignore-serial-consoles
+[    0.000000] Unknown kernel command line parameters "splash", will be passed to user space.
+[    0.000000] Dentry cache hash table entries: 1048576 (order: 11, 8388608 bytes, linear)
+[    0.000000] Inode-cache hash table entries: 524288 (order: 10, 4194304 bytes, linear)
+[    0.000000] mem auto-init: stack:off, heap alloc:off, heap free:off
+[    0.000000] software IO TLB: area num 4.
+[    0.000000] software IO TLB: mapped [mem 0x0000000034000000-0x0000000038000000] (64MB)
+[    0.000000] Memory: 7420260K/8192000K available (11776K kernel code, 2106K rwdata, 3688K rodata, 4160K init, 1077K bss, 247452K reserved, 524288K cma-reserved)
+[    0.000000] SLUB: HWalign=64, Order=0-3, MinObjects=0, CPUs=4, Nodes=1
+[    0.000000] ftrace: allocating 39744 entries in 156 pages
+[    0.000000] ftrace: allocated 156 pages with 4 groups
+[    0.000000] trace event string verifier disabled
+[    0.000000] rcu: Preemptible hierarchical RCU implementation.
+[    0.000000] rcu: 	RCU event tracing is enabled.
+[    0.000000] rcu: 	RCU restricting CPUs from NR_CPUS=256 to nr_cpu_ids=4.
+[    0.000000] 	Trampoline variant of Tasks RCU enabled.
+[    0.000000] 	Rude variant of Tasks RCU enabled.
+[    0.000000] 	Tracing variant of Tasks RCU enabled.
+[    0.000000] rcu: RCU calculated value of scheduler-enlistment delay is 25 jiffies.
+[    0.000000] rcu: Adjusting geometry for rcu_fanout_leaf=16, nr_cpu_ids=4
+[    0.000000] NR_IRQS: 64, nr_irqs: 64, preallocated irqs: 0
+[    0.000000] Root IRQ handler: gic_handle_irq
+[    0.000000] GIC: Using split EOI/Deactivate mode
+[    0.000000] rcu: srcu_init: Setting srcu_struct sizes based on contention.
+[    0.000000] arch_timer: cp15 timer(s) running at 54.00MHz (phys).
+[    0.000000] clocksource: arch_sys_counter: mask: 0xffffffffffffff max_cycles: 0xc743ce346, max_idle_ns: 440795203123 ns
+[    0.000001] sched_clock: 56 bits at 54MHz, resolution 18ns, wraps every 4398046511102ns
+[    0.000322] Console: colour dummy device 80x25
+[    0.000386] printk: console [tty1] enabled
+[    0.000457] Calibrating delay loop (skipped), value calculated using timer frequency.. 108.00 BogoMIPS (lpj=216000)
+[    0.000484] pid_max: default: 32768 minimum: 301
+[    0.000604] LSM: Security Framework initializing
+[    0.000871] Mount-cache hash table entries: 16384 (order: 5, 131072 bytes, linear)
+[    0.000990] Mountpoint-cache hash table entries: 16384 (order: 5, 131072 bytes, linear)
+[    0.002281] cgroup: Disabling memory control group subsystem
+[    0.004542] cblist_init_generic: Setting adjustable number of callback queues.
+[    0.004561] cblist_init_generic: Setting shift to 2 and lim to 1.
+[    0.004742] cblist_init_generic: Setting shift to 2 and lim to 1.
+[    0.004920] cblist_init_generic: Setting shift to 2 and lim to 1.
+[    0.005384] rcu: Hierarchical SRCU implementation.
+[    0.005397] rcu: 	Max phase no-delay instances is 1000.
+[    0.006716] EFI services will not be available.
+[    0.007244] smp: Bringing up secondary CPUs ...
+[    0.008410] Detected PIPT I-cache on CPU1
+[    0.008570] CPU1: Booted secondary processor 0x0000000001 [0x410fd083]
+[    0.009733] Detected PIPT I-cache on CPU2
+[    0.009863] CPU2: Booted secondary processor 0x0000000002 [0x410fd083]
+[    0.010973] Detected PIPT I-cache on CPU3
+[    0.011100] CPU3: Booted secondary processor 0x0000000003 [0x410fd083]
+[    0.011249] smp: Brought up 1 node, 4 CPUs
+[    0.011271] SMP: Total of 4 processors activated.
+[    0.011284] CPU features: detected: 32-bit EL0 Support
+[    0.011294] CPU features: detected: 32-bit EL1 Support
+[    0.011306] CPU features: detected: CRC32 instructions
+[    0.011445] CPU: All CPU(s) started at EL2
+[    0.011469] alternatives: applying system-wide alternatives
+[    0.013538] devtmpfs: initialized
+[    0.025764] Enabled cp15_barrier support
+[    0.025805] Enabled setend support
+[    0.026027] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 7645041785100000 ns
+[    0.026063] futex hash table entries: 1024 (order: 4, 65536 bytes, linear)
+[    0.039923] pinctrl core: initialized pinctrl subsystem
+[    0.040895] DMI not present or invalid.
+[    0.041591] NET: Registered PF_NETLINK/PF_ROUTE protocol family
+[    0.045232] DMA: preallocated 1024 KiB GFP_KERNEL pool for atomic allocations
+[    0.045536] DMA: preallocated 1024 KiB GFP_KERNEL|GFP_DMA pool for atomic allocations
+[    0.046491] DMA: preallocated 1024 KiB GFP_KERNEL|GFP_DMA32 pool for atomic allocations
+[    0.046585] audit: initializing netlink subsys (disabled)
+[    0.046857] audit: type=2000 audit(0.044:1): state=initialized audit_enabled=0 res=1
+[    0.047458] thermal_sys: Registered thermal governor 'step_wise'
+[    0.047551] cpuidle: using governor menu
+[    0.047985] hw-breakpoint: found 6 breakpoint and 4 watchpoint registers.
+[    0.048184] ASID allocator initialised with 32768 entries
+[    0.048351] Serial: AMBA PL011 UART driver
+[    0.063100] bcm2835-mbox fe00b880.mailbox: mailbox enabled
+[    0.078239] platform fe801000.csi: Fixed dependency cycle(s) with /soc/i2c0mux/i2c@1/imx708@1a
+[    0.084608] raspberrypi-firmware soc:firmware: Attached to firmware from 2023-03-17T10:50:39, variant start
+[    0.088624] raspberrypi-firmware soc:firmware: Firmware hash is 82f3750a65fadae9a38077e3c2e217ad158c8d54
+[    0.105028] KASLR enabled
+[    0.141970] bcm2835-dma fe007000.dma: DMA legacy API manager, dmachans=0x1
+[    0.147831] SCSI subsystem initialized
+[    0.148100] usbcore: registered new interface driver usbfs
+[    0.148160] usbcore: registered new interface driver hub
+[    0.148229] usbcore: registered new device driver usb
+[    0.148630] usb_phy_generic phy: supply vcc not found, using dummy regulator
+[    0.148847] usb_phy_generic phy: dummy supplies not allowed for exclusive requests
+[    0.149200] pps_core: LinuxPPS API ver. 1 registered
+[    0.149214] pps_core: Software ver. 5.3.6 - Copyright 2005-2007 Rodolfo Giometti <giometti@linux.it>
+[    0.149240] PTP clock support registered
+[    0.150390] vgaarb: loaded
+[    0.151172] clocksource: Switched to clocksource arch_sys_counter
+[    0.151972] VFS: Disk quotas dquot_6.6.0
+[    0.152055] VFS: Dquot-cache hash table entries: 512 (order 0, 4096 bytes)
+[    0.152239] FS-Cache: Loaded
+[    0.152444] CacheFiles: Loaded
+[    0.163244] NET: Registered PF_INET protocol family
+[    0.164336] IP idents hash table entries: 131072 (order: 8, 1048576 bytes, linear)
+[    0.173031] tcp_listen_portaddr_hash hash table entries: 4096 (order: 4, 65536 bytes, linear)
+[    0.173142] Table-perturb hash table entries: 65536 (order: 6, 262144 bytes, linear)
+[    0.173176] TCP established hash table entries: 65536 (order: 7, 524288 bytes, linear)
+[    0.173778] TCP bind hash table entries: 65536 (order: 9, 2097152 bytes, linear)
+[    0.176380] TCP: Hash tables configured (established 65536 bind 65536)
+[    0.176661] UDP hash table entries: 4096 (order: 5, 131072 bytes, linear)
+[    0.176808] UDP-Lite hash table entries: 4096 (order: 5, 131072 bytes, linear)
+[    0.177191] NET: Registered PF_UNIX/PF_LOCAL protocol family
+[    0.178041] RPC: Registered named UNIX socket transport module.
+[    0.178060] RPC: Registered udp transport module.
+[    0.178070] RPC: Registered tcp transport module.
+[    0.178080] RPC: Registered tcp NFSv4.1 backchannel transport module.
+[    0.178106] PCI: CLS 0 bytes, default 64
+[    0.181182] hw perfevents: enabled with armv8_cortex_a72 PMU driver, 7 counters available
+[    0.181576] kvm [1]: IPA Size Limit: 44 bits
+[    0.182915] kvm [1]: vgic interrupt IRQ9
+[    0.183141] kvm [1]: Hyp mode initialized successfully
+[    1.319736] Initialise system trusted keyrings
+[    1.320234] workingset: timestamp_bits=46 max_order=21 bucket_order=0
+[    1.327826] zbud: loaded
+[    1.330752] NFS: Registering the id_resolver key type
+[    1.330797] Key type id_resolver registered
+[    1.330809] Key type id_legacy registered
+[    1.330923] nfs4filelayout_init: NFSv4 File Layout Driver Registering...
+[    1.330940] nfs4flexfilelayout_init: NFSv4 Flexfile Layout Driver Registering...
+[    1.332411] Key type asymmetric registered
+[    1.332432] Asymmetric key parser 'x509' registered
+[    1.332514] Block layer SCSI generic (bsg) driver version 0.4 loaded (major 247)
+[    1.332785] io scheduler mq-deadline registered
+[    1.332802] io scheduler kyber registered
+[    1.334761] irq_brcmstb_l2: registered L2 intc (/soc/interrupt-controller@7ef00100, parent irq: 27)
+[    1.343593] brcm-pcie fd500000.pcie: host bridge /scb/pcie@7d500000 ranges:
+[    1.343635] brcm-pcie fd500000.pcie:   No bus range found for /scb/pcie@7d500000, using [bus 00-ff]
+[    1.343725] brcm-pcie fd500000.pcie:      MEM 0x0600000000..0x063fffffff -> 0x00c0000000
+[    1.343812] brcm-pcie fd500000.pcie:   IB MEM 0x0000000000..0x01ffffffff -> 0x0400000000
+[    1.344817] brcm-pcie fd500000.pcie: PCI host bridge to bus 0000:00
+[    1.344838] pci_bus 0000:00: root bus resource [bus 00-ff]
+[    1.344856] pci_bus 0000:00: root bus resource [mem 0x600000000-0x63fffffff] (bus address [0xc0000000-0xffffffff])
+[    1.344934] pci 0000:00:00.0: [14e4:2711] type 01 class 0x060400
+[    1.345196] pci 0000:00:00.0: PME# supported from D0 D3hot
+[    1.349132] pci 0000:00:00.0: bridge configuration invalid ([bus 00-00]), reconfiguring
+[    1.349403] pci_bus 0000:01: supply vpcie3v3 not found, using dummy regulator
+[    1.349594] pci_bus 0000:01: supply vpcie3v3aux not found, using dummy regulator
+[    1.349718] pci_bus 0000:01: supply vpcie12v not found, using dummy regulator
+[    1.413266] brcm-pcie fd500000.pcie: link up, 5.0 GT/s PCIe x1 (SSC)
+[    1.413438] pci 0000:01:00.0: [1106:3483] type 00 class 0x0c0330
+[    1.413564] pci 0000:01:00.0: reg 0x10: [mem 0x00000000-0x00000fff 64bit]
+[    1.414040] pci 0000:01:00.0: PME# supported from D0 D3hot
+[    1.414770] pci_bus 0000:01: busn_res: [bus 01-ff] end is updated to 01
+[    1.414815] pci 0000:00:00.0: BAR 8: assigned [mem 0x600000000-0x6000fffff]
+[    1.414839] pci 0000:01:00.0: BAR 0: assigned [mem 0x600000000-0x600000fff 64bit]
+[    1.414883] pci 0000:00:00.0: PCI bridge to [bus 01]
+[    1.414905] pci 0000:00:00.0:   bridge window [mem 0x600000000-0x6000fffff]
+[    1.425989] Serial: 8250/16550 driver, 1 ports, IRQ sharing enabled
+[    1.429254] iproc-rng200 fe104000.rng: hwrng registered
+[    1.429856] vc-mem: phys_addr:0x00000000 mem_base=0x3ec00000 mem_size:0x40000000(1024 MiB)
+[    1.431492] gpiomem-bcm2835 fe200000.gpiomem: Initialised: Registers at 0xfe200000
+[    1.444717] brd: module loaded
+[    1.453542] loop: module loaded
+[    1.454407] Loading iSCSI transport class v2.0-870.
+[    1.459864] bcmgenet fd580000.ethernet: GENET 5.0 EPHY: 0x0000
+[    1.519336] unimac-mdio unimac-mdio.-19: Broadcom UniMAC MDIO bus
+[    1.520505] usbcore: registered new interface driver r8152
+[    1.520588] usbcore: registered new interface driver lan78xx
+[    1.520663] usbcore: registered new interface driver smsc95xx
+[    1.568138] pci 0000:00:00.0: enabling device (0000 -> 0002)
+[    1.568317] xhci_hcd 0000:01:00.0: xHCI Host Controller
+[    1.568349] xhci_hcd 0000:01:00.0: new USB bus registered, assigned bus number 1
+[    1.569108] xhci_hcd 0000:01:00.0: hcc params 0x002841eb hci version 0x100 quirks 0x0000e40000000890
+[    1.570148] xhci_hcd 0000:01:00.0: xHCI Host Controller
+[    1.570170] xhci_hcd 0000:01:00.0: new USB bus registered, assigned bus number 2
+[    1.570193] xhci_hcd 0000:01:00.0: Host supports USB 3.0 SuperSpeed
+[    1.570597] usb usb1: New USB device found, idVendor=1d6b, idProduct=0002, bcdDevice= 6.01
+[    1.570618] usb usb1: New USB device strings: Mfr=3, Product=2, SerialNumber=1
+[    1.570634] usb usb1: Product: xHCI Host Controller
+[    1.570647] usb usb1: Manufacturer: Linux 6.1.21-v8+ xhci-hcd
+[    1.570660] usb usb1: SerialNumber: 0000:01:00.0
+[    1.571459] hub 1-0:1.0: USB hub found
+[    1.571527] hub 1-0:1.0: 1 port detected
+[    1.572475] usb usb2: New USB device found, idVendor=1d6b, idProduct=0003, bcdDevice= 6.01
+[    1.572496] usb usb2: New USB device strings: Mfr=3, Product=2, SerialNumber=1
+[    1.572511] usb usb2: Product: xHCI Host Controller
+[    1.572523] usb usb2: Manufacturer: Linux 6.1.21-v8+ xhci-hcd
+[    1.572536] usb usb2: SerialNumber: 0000:01:00.0
+[    1.573244] hub 2-0:1.0: USB hub found
+[    1.573349] hub 2-0:1.0: 4 ports detected
+[    1.575186] dwc_otg: version 3.00a 10-AUG-2012 (platform bus)
+[    1.575550] dwc_otg: FIQ enabled
+[    1.575561] dwc_otg: NAK holdoff enabled
+[    1.575571] dwc_otg: FIQ split-transaction FSM enabled
+[    1.575596] Module dwc_common_port init
+[    1.576185] usbcore: registered new interface driver uas
+[    1.576289] usbcore: registered new interface driver usb-storage
+[    1.576510] mousedev: PS/2 mouse device common for all mice
+[    1.583265] sdhci: Secure Digital Host Controller Interface driver
+[    1.583285] sdhci: Copyright(c) Pierre Ossman
+[    1.584011] sdhci-pltfm: SDHCI platform and OF driver helper
+[    1.588743] ledtrig-cpu: registered to indicate activity on CPUs
+[    1.589096] hid: raw HID events driver (C) Jiri Kosina
+[    1.589321] usbcore: registered new interface driver usbhid
+[    1.589336] usbhid: USB HID core driver
+[    1.598322] NET: Registered PF_PACKET protocol family
+[    1.598462] Key type dns_resolver registered
+[    1.599930] registered taskstats version 1
+[    1.600011] Loading compiled-in X.509 certificates
+[    1.600913] Key type .fscrypt registered
+[    1.600928] Key type fscrypt-provisioning registered
+[    1.616772] uart-pl011 fe201000.serial: there is not valid maps for state default
+[    1.617483] uart-pl011 fe201000.serial: cts_event_workaround enabled
+[    1.617650] fe201000.serial: ttyAMA0 at MMIO 0xfe201000 (irq = 36, base_baud = 0) is a PL011 rev2
+[    1.626884] bcm2835-wdt bcm2835-wdt: Broadcom BCM2835 watchdog timer
+[    1.627387] bcm2835-power bcm2835-power: Broadcom BCM2835 power domains driver
+[    1.628716] mmc-bcm2835 fe300000.mmcnr: mmc_debug:0 mmc_debug2:0
+[    1.628735] mmc-bcm2835 fe300000.mmcnr: DMA channel allocated
+[    1.655439] of_cfs_init
+[    1.655600] of_cfs_init: OK
+[    1.691109] mmc0: SDHCI controller on fe340000.mmc [fe340000.mmc] using ADMA
+[    1.691467] Waiting for root device PARTUUID=57fe4155-02...
+[    1.743680] mmc1: new high speed SDIO card at address 0001
+[    1.794485] mmc0: new ultra high speed DDR50 SDXC card at address aaaa
+[    1.795578] mmcblk0: mmc0:aaaa SN64G 59.5 GiB 
+[    1.798945]  mmcblk0: p1 p2
+[    1.799556] mmcblk0: mmc0:aaaa SN64G 59.5 GiB (quirks 0x00004000)
+[    1.820212] EXT4-fs (mmcblk0p2): INFO: recovery required on readonly filesystem
+[    1.820240] EXT4-fs (mmcblk0p2): write access will be enabled during recovery
+[    1.827205] usb 1-1: new high-speed USB device number 2 using xhci_hcd
+[    1.977960] usb 1-1: New USB device found, idVendor=2109, idProduct=3431, bcdDevice= 4.21
+[    1.977998] usb 1-1: New USB device strings: Mfr=0, Product=1, SerialNumber=0
+[    1.978014] usb 1-1: Product: USB2.0 Hub
+[    1.979964] hub 1-1:1.0: USB hub found
+[    1.980242] hub 1-1:1.0: 4 ports detected
+[    1.983557] EXT4-fs (mmcblk0p2): recovery complete
+[    1.986089] EXT4-fs (mmcblk0p2): mounted filesystem with ordered data mode. Quota mode: none.
+[    1.986204] VFS: Mounted root (ext4 filesystem) readonly on device 179:2.
+[    1.987065] devtmpfs: mounted
+[    1.995586] Freeing unused kernel memory: 4160K
+[    1.995787] Run /sbin/init as init process
+[    1.995798]   with arguments:
+[    1.995807]     /sbin/init
+[    1.995817]     splash
+[    1.995827]   with environment:
+[    1.995836]     HOME=/
+[    1.995845]     TERM=linux
+[    2.275272] usb 1-1.3: new full-speed USB device number 3 using xhci_hcd
+[    2.384702] usb 1-1.3: New USB device found, idVendor=05ac, idProduct=0256, bcdDevice= 3.10
+[    2.384740] usb 1-1.3: New USB device strings: Mfr=1, Product=2, SerialNumber=0
+[    2.384756] usb 1-1.3: Product: 2.4G Wireless Receiver
+[    2.384770] usb 1-1.3: Manufacturer: CX
+[    2.386425] systemd[1]: System time before build time, advancing clock.
+[    2.395223] input: CX 2.4G Wireless Receiver as /devices/platform/scb/fd500000.pcie/pci0000:00/0000:00:00.0/0000:01:00.0/usb1/1-1/1-1.3/1-1.3:1.0/0003:05AC:0256.0001/input/input0
+[    2.456155] hid-generic 0003:05AC:0256.0001: input,hidraw0: USB HID v1.10 Keyboard [CX 2.4G Wireless Receiver] on usb-0000:01:00.0-1.3/input0
+[    2.467357] input: CX 2.4G Wireless Receiver Mouse as /devices/platform/scb/fd500000.pcie/pci0000:00/0000:00:00.0/0000:01:00.0/usb1/1-1/1-1.3/1-1.3:1.1/0003:05AC:0256.0002/input/input1
+[    2.467867] input: CX 2.4G Wireless Receiver as /devices/platform/scb/fd500000.pcie/pci0000:00/0000:00:00.0/0000:01:00.0/usb1/1-1/1-1.3/1-1.3:1.1/0003:05AC:0256.0002/input/input2
+[    2.468221] input: CX 2.4G Wireless Receiver Keyboard as /devices/platform/scb/fd500000.pcie/pci0000:00/0000:00:00.0/0000:01:00.0/usb1/1-1/1-1.3/1-1.3:1.1/0003:05AC:0256.0002/input/input3
+[    2.528004] hid-generic 0003:05AC:0256.0002: input,hiddev96,hidraw1: USB HID v1.10 Mouse [CX 2.4G Wireless Receiver] on usb-0000:01:00.0-1.3/input1
+[    2.566044] NET: Registered PF_INET6 protocol family
+[    2.568040] Segment Routing with IPv6
+[    2.568086] In-situ OAM (IOAM) with IPv6
+[    2.607229] usb 1-1.4: new full-speed USB device number 4 using xhci_hcd
+[    2.638605] systemd[1]: systemd 247.3-7+deb11u4 running in system mode. (+PAM +AUDIT +SELINUX +IMA +APPARMOR +SMACK +SYSVINIT +UTMP +LIBCRYPTSETUP +GCRYPT +GNUTLS +ACL +XZ +LZ4 +ZSTD +SECCOMP +BLKID +ELFUTILS +KMOD +IDN2 -IDN +PCRE2 default-hierarchy=unified)
+[    2.639685] systemd[1]: Detected architecture arm64.
+[    2.644075] systemd[1]: Set hostname to <raspberrypi>.
+[    2.727633] usb 1-1.4: New USB device found, idVendor=0403, idProduct=6001, bcdDevice= 6.00
+[    2.727670] usb 1-1.4: New USB device strings: Mfr=1, Product=2, SerialNumber=3
+[    2.727687] usb 1-1.4: Product: FT232R USB UART
+[    2.727702] usb 1-1.4: Manufacturer: FTDI
+[    2.727715] usb 1-1.4: SerialNumber: ABSCF0LD
+[    3.436267] systemd[1]: /lib/systemd/system/plymouth-start.service:16: Unit configured to use KillMode=none. This is unsafe, as it disables systemd's process lifecycle management for the service. Please update your service to use a safer KillMode=, such as 'mixed' or 'control-group'. Support for KillMode=none is deprecated and will eventually be removed.
+[    3.583126] systemd[1]: Queued start job for default target Graphical Interface.
+[    3.604890] systemd[1]: Created slice system-getty.slice.
+[    3.606317] systemd[1]: Created slice system-modprobe.slice.
+[    3.607366] systemd[1]: Created slice system-systemd\x2dfsck.slice.
+[    3.608222] systemd[1]: Created slice User and Session Slice.
+[    3.608740] systemd[1]: Started Forward Password Requests to Wall Directory Watch.
+[    3.609847] systemd[1]: Set up automount Arbitrary Executable File Formats File System Automount Point.
+[    3.610308] systemd[1]: Reached target Slices.
+[    3.610440] systemd[1]: Reached target Swap.
+[    3.611506] systemd[1]: Listening on Syslog Socket.
+[    3.612227] systemd[1]: Listening on fsck to fsckd communication Socket.
+[    3.612637] systemd[1]: Listening on initctl Compatibility Named Pipe.
+[    3.613898] systemd[1]: Listening on Journal Audit Socket.
+[    3.614709] systemd[1]: Listening on Journal Socket (/dev/log).
+[    3.615724] systemd[1]: Listening on Journal Socket.
+[    3.617606] systemd[1]: Listening on udev Control Socket.
+[    3.618427] systemd[1]: Listening on udev Kernel Socket.
+[    3.619451] systemd[1]: Condition check resulted in Huge Pages File System being skipped.
+[    3.639722] systemd[1]: Mounting POSIX Message Queue File System...
+[    3.644486] systemd[1]: Mounting RPC Pipe File System...
+[    3.650238] systemd[1]: Mounting Kernel Debug File System...
+[    3.655987] systemd[1]: Mounting Kernel Trace File System...
+[    3.656556] systemd[1]: Condition check resulted in Kernel Module supporting RPCSEC_GSS being skipped.
+[    3.663472] systemd[1]: Starting Restore / save the current clock...
+[    3.672567] systemd[1]: Starting Set the console keyboard layout...
+[    3.678637] systemd[1]: Starting Create list of static device nodes for the current kernel...
+[    3.684511] systemd[1]: Starting Load Kernel Module configfs...
+[    3.690594] systemd[1]: Starting Load Kernel Module drm...
+[    3.699326] usb 1-1.1: new high-speed USB device number 5 using xhci_hcd
+[    3.699678] systemd[1]: Starting Load Kernel Module fuse...
+[    3.702662] systemd[1]: Condition check resulted in Set Up Additional Binary Formats being skipped.
+[    3.708754] systemd[1]: Starting File System Check on Root Device...
+[    3.718901] systemd[1]: Starting Journal Service...
+[    3.737624] systemd[1]: Starting Load Kernel Modules...
+[    3.746513] systemd[1]: Starting Coldplug All udev Devices...
+[    3.778338] systemd[1]: Mounted POSIX Message Queue File System.
+[    3.783431] systemd[1]: Mounted RPC Pipe File System.
+[    3.784394] systemd[1]: Mounted Kernel Debug File System.
+[    3.785275] systemd[1]: Mounted Kernel Trace File System.
+[    3.787641] systemd[1]: Finished Restore / save the current clock.
+[    3.790555] systemd[1]: Finished Create list of static device nodes for the current kernel.
+[    3.800210] systemd[1]: modprobe@configfs.service: Succeeded.
+[    3.809390] systemd[1]: Finished Load Kernel Module configfs.
+[    3.809478] usb 1-1.1: New USB device found, idVendor=2c7c, idProduct=0125, bcdDevice= 3.18
+[    3.809505] usb 1-1.1: New USB device strings: Mfr=1, Product=2, SerialNumber=0
+[    3.809522] usb 1-1.1: Product: EG25-G
+[    3.809536] usb 1-1.1: Manufacturer: Quectel
+[    3.845140] fuse: init (API version 7.37)
+[    3.854939] i2c_dev: i2c /dev entries driver
+[    3.880353] systemd[1]: Mounting Kernel Configuration File System...
+[    3.886649] systemd[1]: Started File System Check Daemon to report status.
+[    3.890614] systemd[1]: modprobe@fuse.service: Succeeded.
+[    3.892399] systemd[1]: Finished Load Kernel Module fuse.
+[    3.895004] systemd[1]: Finished Load Kernel Modules.
+[    3.914952] systemd[1]: Mounted Kernel Configuration File System.
+[    3.959789] systemd[1]: Mounting FUSE Control File System...
+[    3.971925] systemd[1]: Starting Apply Kernel Variables...
+[    3.982514] systemd[1]: modprobe@drm.service: Succeeded.
+[    3.984133] systemd[1]: Finished Load Kernel Module drm.
+[    3.985368] systemd[1]: Mounted FUSE Control File System.
+[    4.036496] systemd[1]: Finished Apply Kernel Variables.
+[    4.040338] systemd[1]: Finished File System Check on Root Device.
+[    4.078391] systemd[1]: Starting Remount Root and Kernel File Systems...
+[    4.162906] systemd[1]: Started Journal Service.
+[    4.236557] EXT4-fs (mmcblk0p2): re-mounted. Quota mode: none.
+[    4.332327] systemd-journald[142]: Received client request to flush runtime journal.
+[    4.346023] systemd-journald[142]: File /var/log/journal/bc7bbde88ba84e31be36f435759fff8f/system.journal corrupted or uncleanly shut down, renaming and replacing.
+[    5.224952] usbcore: registered new interface driver usbserial_generic
+[    5.225056] usbserial: USB Serial support registered for generic
+[    5.297518] usbcore: registered new interface driver cdc_wdm
+[    5.325730] cdc_ether 1-1.1:1.4 usb0: register 'cdc_ether' at usb-0000:01:00.0-1.1, CDC Ethernet Device, 76:14:6c:21:da:dc
+[    5.336253] usbcore: registered new interface driver cdc_ether
+[    5.342904] usbcore: registered new interface driver option
+[    5.359055] usbserial: USB Serial support registered for GSM modem (1-port)
+[    5.362217] option 1-1.1:1.0: GSM modem (1-port) converter detected
+[    5.412732] usb 1-1.1: GSM modem (1-port) converter now attached to ttyUSB0
+[    5.417627] option 1-1.1:1.1: GSM modem (1-port) converter detected
+[    5.467386] usb 1-1.1: GSM modem (1-port) converter now attached to ttyUSB1
+[    5.475431] option 1-1.1:1.2: GSM modem (1-port) converter detected
+[    5.479316] usb 1-1.1: GSM modem (1-port) converter now attached to ttyUSB2
+[    5.479768] option 1-1.1:1.3: GSM modem (1-port) converter detected
+[    5.483410] usb 1-1.1: GSM modem (1-port) converter now attached to ttyUSB3
+[    5.484057] usbcore: registered new interface driver qmi_wwan
+[    5.706582] mc: Linux media interface: v0.10
+[    5.715314] vc_sm_cma: module is from the staging directory, the quality is unknown, you have been warned.
+[    5.722185] bcm2835_vc_sm_cma_probe: Videocore shared memory driver
+[    5.722225] [vc_sm_connected_init]: start
+[    5.731233] [vc_sm_connected_init]: installed successfully
+[    5.823746] brcmstb-i2c fef04500.i2c:  @97500hz registered in polling mode
+[    5.840694] brcmstb-i2c fef09500.i2c:  @97500hz registered in polling mode
+[    5.854486] videodev: Linux video capture interface: v2.00
+[    5.947669] i2c i2c-22: Added multiplexed i2c bus 0
+[    5.949267] i2c i2c-22: Added multiplexed i2c bus 10
+[    6.003758] snd_bcm2835: module is from the staging directory, the quality is unknown, you have been warned.
+[    6.012814] bcm2835_mmal_vchiq: module is from the staging directory, the quality is unknown, you have been warned.
+[    6.016994] bcm2835_mmal_vchiq: module is from the staging directory, the quality is unknown, you have been warned.
+[    6.023974] bcm2835_audio bcm2835_audio: card created with 8 channels
+[    6.025269] bcm2835_mmal_vchiq: module is from the staging directory, the quality is unknown, you have been warned.
+[    6.037352] bcm2835_v4l2: module is from the staging directory, the quality is unknown, you have been warned.
+[    6.038012] bcm2835_isp: module is from the staging directory, the quality is unknown, you have been warned.
+[    6.071060] bcm2835-isp bcm2835-isp: Device node output[0] registered as /dev/video13
+[    6.072511] bcm2835_codec: module is from the staging directory, the quality is unknown, you have been warned.
+[    6.080175] bcm2835-isp bcm2835-isp: Device node capture[0] registered as /dev/video14
+[    6.087870] bcm2835-isp bcm2835-isp: Device node capture[1] registered as /dev/video15
+[    6.092839] bcm2835-isp bcm2835-isp: Device node stats[2] registered as /dev/video16
+[    6.092904] bcm2835-isp bcm2835-isp: Register output node 0 with media controller
+[    6.092929] bcm2835-isp bcm2835-isp: Register capture node 1 with media controller
+[    6.092948] bcm2835-isp bcm2835-isp: Register capture node 2 with media controller
+[    6.092966] bcm2835-isp bcm2835-isp: Register capture node 3 with media controller
+[    6.116126] bcm2835-codec bcm2835-codec: Device registered as /dev/video10
+[    6.116207] bcm2835-codec bcm2835-codec: Loaded V4L2 decode
+[    6.120274] bcm2835-isp bcm2835-isp: Device node output[0] registered as /dev/video20
+[    6.123086] bcm2835-codec bcm2835-codec: Device registered as /dev/video11
+[    6.123282] bcm2835-codec bcm2835-codec: Loaded V4L2 encode
+[    6.124909] bcm2835-isp bcm2835-isp: Device node capture[0] registered as /dev/video21
+[    6.146123] [drm] Initialized v3d 1.0.0 20180419 for fec00000.v3d on minor 0
+[    6.146143] bcm2835-isp bcm2835-isp: Device node capture[1] registered as /dev/video22
+[    6.154436] bcm2835-isp bcm2835-isp: Device node stats[2] registered as /dev/video23
+[    6.154486] bcm2835-isp bcm2835-isp: Register output node 0 with media controller
+[    6.154525] bcm2835-isp bcm2835-isp: Register capture node 1 with media controller
+[    6.154543] bcm2835-isp bcm2835-isp: Register capture node 2 with media controller
+[    6.154561] bcm2835-isp bcm2835-isp: Register capture node 3 with media controller
+[    6.157487] bcm2835-isp bcm2835-isp: Loaded V4L2 bcm2835-isp
+[    6.220085] bcm2835-codec bcm2835-codec: Device registered as /dev/video12
+[    6.220146] bcm2835-codec bcm2835-codec: Loaded V4L2 isp
+[    6.232730] bcm2835-codec bcm2835-codec: Device registered as /dev/video18
+[    6.232792] bcm2835-codec bcm2835-codec: Loaded V4L2 image_fx
+[    6.238974] bcm2835-codec bcm2835-codec: Device registered as /dev/video31
+[    6.239034] bcm2835-codec bcm2835-codec: Loaded V4L2 encode_image
+[    6.267849] rpivid_hevc: module is from the staging directory, the quality is unknown, you have been warned.
+[    6.390301] rpivid feb10000.codec: Device registered as /dev/video19
+[    6.537965] cfg80211: Loading compiled-in X.509 certificates for regulatory database
+[    6.610725] cfg80211: Loaded X.509 cert 'sforshee: 00b28ddf47aef9cea7'
+[    6.622465] cfg80211: loaded regulatory.db is malformed or signature is missing/invalid
+[    7.008612] brcmfmac: F1 signature read @0x18000000=0x15264345
+[    7.068840] brcmfmac: brcmf_fw_alloc_request: using brcm/brcmfmac43455-sdio for chip BCM4345/6
+[    7.131915] usbcore: registered new interface driver brcmfmac
+[    7.219494] vc4-drm gpu: bound fe400000.hvs (ops vc4_hvs_ops [vc4])
+[    7.248623] usbcore: registered new interface driver ftdi_sio
+[    7.248779] usbserial: USB Serial support registered for FTDI USB Serial Device
+[    7.249059] ftdi_sio 1-1.4:1.0: FTDI USB Serial Device converter detected
+[    7.299101] Registered IR keymap rc-cec
+[    7.303980] usb 1-1.4: Detected FT232R
+[    7.346704] brcmfmac: brcmf_c_preinit_dcmds: Firmware: BCM4345/6 wl0: Nov  1 2021 00:37:25 version 7.45.241 (1a2f2fa CY) FWID 01-703fd60
+[    7.354417] rc rc0: vc4-hdmi-0 as /devices/platform/soc/fef00700.hdmi/rc/rc0
+[    7.354991] input: vc4-hdmi-0 as /devices/platform/soc/fef00700.hdmi/rc/rc0/input4
+[    7.433730] usb 1-1.4: FTDI USB Serial Device converter now attached to ttyUSB4
+[    7.481259] vc4-drm gpu: bound fef00700.hdmi (ops vc4_hdmi_ops [vc4])
+[    7.570238] Registered IR keymap rc-cec
+[    7.624067] rc rc1: vc4-hdmi-1 as /devices/platform/soc/fef05700.hdmi/rc/rc1
+[    7.699863] input: vc4-hdmi-1 as /devices/platform/soc/fef05700.hdmi/rc/rc1/input5
+[    8.408983] Adding 102396k swap on /var/swap.  Priority:-2 extents:1 across:102396k SSFS
+[    8.799603] imx708 10-001a: camera module ID 0x0301
+[    8.806574] imx708 10-001a: Consider updating driver imx708 to match on endpoints
+[    8.912535] vc4-drm gpu: bound fef05700.hdmi (ops vc4_hdmi_ops [vc4])
+[    8.943665] vc4-drm gpu: bound fe004000.txp (ops vc4_txp_ops [vc4])
+[    9.006219] vc4-drm gpu: bound fe206000.pixelvalve (ops vc4_crtc_ops [vc4])
+[    9.087960] vc4-drm gpu: bound fe207000.pixelvalve (ops vc4_crtc_ops [vc4])
+[    9.131762] vc4-drm gpu: bound fe20a000.pixelvalve (ops vc4_crtc_ops [vc4])
+[    9.132219] vc4-drm gpu: bound fe216000.pixelvalve (ops vc4_crtc_ops [vc4])
+[    9.333511] vc4-drm gpu: bound fec12000.pixelvalve (ops vc4_crtc_ops [vc4])
+[    9.495054] [drm] Initialized vc4 0.0.0 20140616 for gpu on minor 1
+[    9.497141] vc4-drm gpu: [drm] Cannot find any crtc or sizes
+[   10.290149] systemd-journald[142]: File /var/log/journal/bc7bbde88ba84e31be36f435759fff8f/user-1001.journal corrupted or uncleanly shut down, renaming and replacing.
+[   10.826108] bcmgenet fd580000.ethernet: configuring instance for external RGMII (RX delay)
+[   10.828999] bcmgenet fd580000.ethernet eth0: Link is Down
+[   10.941764] brcmfmac: brcmf_cfg80211_set_power_mgmt: power save enabled
+[   11.459886] brcmfmac: brcmf_cfg80211_set_power_mgmt: power save enabled
+[   37.225092] brcmfmac: brcmf_cfg80211_set_power_mgmt: power save enabled
+[   37.370960] IPv6: ADDRCONF(NETDEV_CHANGE): wlan0: link becomes ready
+[  179.923846] uart-pl011 fe201000.serial: no DMA platform data
+
+** sudo vcdbg log msg **
+sudo: vcdbg: command not found
+
+** sudo vcdbg log assert **
+sudo: vcdbg: command not found
+
+** sudo vcdbg log ex **
+sudo: vcdbg: command not found
+
+--------------------------------------------------------------------------------
+Memory
+--------------------------------------------------------------------------------
+** cat /proc/meminfo **
+MemTotal:        7948708 kB
+MemFree:         6922236 kB
+MemAvailable:    7447916 kB
+Buffers:           35248 kB
+Cached:           609036 kB
+SwapCached:            0 kB
+Active:           557920 kB
+Inactive:         309932 kB
+Active(anon):     258184 kB
+Inactive(anon):     1376 kB
+Active(file):     299736 kB
+Inactive(file):   308556 kB
+Unevictable:       31276 kB
+Mlocked:              44 kB
+SwapTotal:        102396 kB
+SwapFree:         102396 kB
+Zswap:                 0 kB
+Zswapped:              0 kB
+Dirty:                 8 kB
+Writeback:             0 kB
+AnonPages:        254852 kB
+Mapped:           151964 kB
+Shmem:             35984 kB
+KReclaimable:      35060 kB
+Slab:              68192 kB
+SReclaimable:      35060 kB
+SUnreclaim:        33132 kB
+KernelStack:        4672 kB
+PageTables:         6840 kB
+SecPageTables:         0 kB
+NFS_Unstable:          0 kB
+Bounce:                0 kB
+WritebackTmp:          0 kB
+CommitLimit:     4076748 kB
+Committed_AS:    1288384 kB
+VmallocTotal:   259653632 kB
+VmallocUsed:       12620 kB
+VmallocChunk:          0 kB
+Percpu:              704 kB
+CmaTotal:         524288 kB
+CmaFree:          503316 kB
+
+** sudo cat /sys/kernel/debug/dma_buf/bufinfo **
+
+Dma-buf Objects:
+size    	flags   	mode    	count   	exp_name	ino     	name
+00163840	00000000	00080005	00000003	drm	00000006	<none>
+	write fence:drm_sched v3d_render seq 49 signalled
+	Attached Devices:
+Total 0 devices attached
+
+03145728	00000000	00080005	00000003	drm	00000005	<none>
+	write fence:drm_sched v3d_render seq 36 signalled
+	Attached Devices:
+Total 0 devices attached
+
+03145728	00000000	00080005	00000009	drm	00000004	<none>
+	write fence:drm_sched v3d_tfu seq 41 signalled
+	Attached Devices:
+	fec00000.v3d
+	fec00000.v3d
+Total 2 devices attached
+
+00004096	00000000	00080005	00000003	drm	00000003	<none>
+	write fence:drm_sched v3d_render seq 13 signalled
+	Attached Devices:
+Total 0 devices attached
+
+03145728	00000000	00080005	00000009	drm	00000002	<none>
+	write fence:drm_sched v3d_tfu seq 56 signalled
+	Attached Devices:
+	fec00000.v3d
+	fec00000.v3d
+Total 2 devices attached
+
+03145728	00000000	00080005	00000005	drm	00000001	<none>
+	write fence:drm_sched v3d_render seq 166 signalled
+	Attached Devices:
+	fec00000.v3d
+Total 1 devices attached
+
+
+Total 6 objects, 12750848 bytes
+
+** sudo cat /sys/kernel/debug/vcsm-cma/state **
+
+VC-ServiceHandle     00000000b654e84d
+
+Resources
+
+
+Total resource count:   0
+
+
+--------------------------------------------------------------------------------
+Media Devices
+--------------------------------------------------------------------------------
+** media-ctl -d 0 -p **
+Media controller API version 6.1.21
+
+Media device information
+------------------------
+driver          unicam
+model           unicam
+serial          
+bus info        platform:fe801000.csi
+hw revision     0x0
+driver version  6.1.21
+
+Device topology
+- entity 1: imx708 (2 pads, 2 links)
+            type V4L2 subdev subtype Sensor flags 0
+            device node name /dev/v4l-subdev0
+	pad0: Source
+		[fmt:SBGGR10_1X10/1536x864 field:none colorspace:raw xfer:none ycbcr:601 quantization:full-range
+		 crop.bounds:(16,24)/4608x2592
+		 crop:(784,456)/3072x1728]
+		-> "unicam-image":0 [ENABLED,IMMUTABLE]
+	pad1: Source
+		[fmt:unknown/28800x1 field:none
+		 crop.bounds:(16,24)/4608x2592
+		 crop:(784,456)/3072x1728]
+		-> "unicam-embedded":0 [ENABLED,IMMUTABLE]
+
+- entity 4: dw9807 10-000c (0 pad, 0 link)
+            type V4L2 subdev subtype Lens flags 0
+            device node name /dev/v4l-subdev1
+
+- entity 6: unicam-image (1 pad, 1 link)
+            type Node subtype V4L flags 1
+            device node name /dev/video0
+	pad0: Sink
+		<- "imx708":0 [ENABLED,IMMUTABLE]
+
+- entity 12: unicam-embedded (1 pad, 1 link)
+             type Node subtype V4L flags 0
+             device node name /dev/video1
+	pad0: Sink
+		<- "imx708":1 [ENABLED,IMMUTABLE]
+
+
+** media-ctl -d 1 -p **
+Media controller API version 6.1.21
+
+Media device information
+------------------------
+driver          bcm2835-isp
+model           bcm2835-isp
+serial          
+bus info        platform:bcm2835-isp
+hw revision     0x0
+driver version  6.1.21
+
+Device topology
+- entity 1: bcm2835_isp0 (4 pads, 4 links)
+            type Node subtype Unknown flags 0
+	pad0: Sink
+		<- "bcm2835-isp0-output0":0 [ENABLED,IMMUTABLE]
+	pad1: Source
+		-> "bcm2835-isp0-capture1":0 [ENABLED,IMMUTABLE]
+	pad2: Source
+		-> "bcm2835-isp0-capture2":0 [ENABLED,IMMUTABLE]
+	pad3: Source
+		-> "bcm2835-isp0-capture3":0 [ENABLED,IMMUTABLE]
+
+- entity 6: bcm2835-isp0-output0 (1 pad, 1 link)
+            type Node subtype V4L flags 0
+            device node name /dev/video13
+	pad0: Source
+		-> "bcm2835_isp0":0 [ENABLED,IMMUTABLE]
+
+- entity 12: bcm2835-isp0-capture1 (1 pad, 1 link)
+             type Node subtype V4L flags 0
+             device node name /dev/video14
+	pad0: Sink
+		<- "bcm2835_isp0":1 [ENABLED,IMMUTABLE]
+
+- entity 18: bcm2835-isp0-capture2 (1 pad, 1 link)
+             type Node subtype V4L flags 0
+             device node name /dev/video15
+	pad0: Sink
+		<- "bcm2835_isp0":2 [ENABLED,IMMUTABLE]
+
+- entity 24: bcm2835-isp0-capture3 (1 pad, 1 link)
+             type Node subtype V4L flags 0
+             device node name /dev/video16
+	pad0: Sink
+		<- "bcm2835_isp0":3 [ENABLED,IMMUTABLE]
+
+
+** media-ctl -d 2 -p **
+Media controller API version 6.1.21
+
+Media device information
+------------------------
+driver          bcm2835-isp
+model           bcm2835-isp
+serial          
+bus info        platform:bcm2835-isp
+hw revision     0x0
+driver version  6.1.21
+
+Device topology
+- entity 1: bcm2835_isp0 (4 pads, 4 links)
+            type Node subtype Unknown flags 0
+	pad0: Sink
+		<- "bcm2835-isp0-output0":0 [ENABLED,IMMUTABLE]
+	pad1: Source
+		-> "bcm2835-isp0-capture1":0 [ENABLED,IMMUTABLE]
+	pad2: Source
+		-> "bcm2835-isp0-capture2":0 [ENABLED,IMMUTABLE]
+	pad3: Source
+		-> "bcm2835-isp0-capture3":0 [ENABLED,IMMUTABLE]
+
+- entity 6: bcm2835-isp0-output0 (1 pad, 1 link)
+            type Node subtype V4L flags 0
+            device node name /dev/video20
+	pad0: Source
+		-> "bcm2835_isp0":0 [ENABLED,IMMUTABLE]
+
+- entity 12: bcm2835-isp0-capture1 (1 pad, 1 link)
+             type Node subtype V4L flags 0
+             device node name /dev/video21
+	pad0: Sink
+		<- "bcm2835_isp0":1 [ENABLED,IMMUTABLE]
+
+- entity 18: bcm2835-isp0-capture2 (1 pad, 1 link)
+             type Node subtype V4L flags 0
+             device node name /dev/video22
+	pad0: Sink
+		<- "bcm2835_isp0":2 [ENABLED,IMMUTABLE]
+
+- entity 24: bcm2835-isp0-capture3 (1 pad, 1 link)
+             type Node subtype V4L flags 0
+             device node name /dev/video23
+	pad0: Sink
+		<- "bcm2835_isp0":3 [ENABLED,IMMUTABLE]
+
+
+** media-ctl -d 3 -p **
+Media controller API version 6.1.21
+
+Media device information
+------------------------
+driver          bcm2835-codec
+model           bcm2835-codec
+serial          0000
+bus info        platform:bcm2835-codec
+hw revision     0x1
+driver version  6.1.21
+
+Device topology
+- entity 1: bcm2835-codec-decode-source (1 pad, 1 link)
+            type Node subtype V4L flags 0
+            device node name /dev/video10
+	pad0: Source
+		-> "bcm2835-codec-decode-proc":0 [ENABLED,IMMUTABLE]
+
+- entity 3: bcm2835-codec-decode-proc (2 pads, 2 links)
+            type Node subtype Unknown flags 0
+	pad0: Sink
+		<- "bcm2835-codec-decode-source":0 [ENABLED,IMMUTABLE]
+	pad1: Source
+		-> "bcm2835-codec-decode-sink":0 [ENABLED,IMMUTABLE]
+
+- entity 6: bcm2835-codec-decode-sink (1 pad, 1 link)
+            type Node subtype V4L flags 0
+            device node name /dev/video10
+	pad0: Sink
+		<- "bcm2835-codec-decode-proc":1 [ENABLED,IMMUTABLE]
+
+- entity 15: bcm2835-codec-encode-source (1 pad, 1 link)
+             type Node subtype V4L flags 0
+             device node name /dev/video11
+	pad0: Source
+		-> "bcm2835-codec-encode-proc":0 [ENABLED,IMMUTABLE]
+
+- entity 17: bcm2835-codec-encode-proc (2 pads, 2 links)
+             type Node subtype Unknown flags 0
+	pad0: Sink
+		<- "bcm2835-codec-encode-source":0 [ENABLED,IMMUTABLE]
+	pad1: Source
+		-> "bcm2835-codec-encode-sink":0 [ENABLED,IMMUTABLE]
+
+- entity 20: bcm2835-codec-encode-sink (1 pad, 1 link)
+             type Node subtype V4L flags 0
+             device node name /dev/video11
+	pad0: Sink
+		<- "bcm2835-codec-encode-proc":1 [ENABLED,IMMUTABLE]
+
+- entity 29: bcm2835-codec-isp-source (1 pad, 1 link)
+             type Node subtype V4L flags 0
+             device node name /dev/video12
+	pad0: Source
+		-> "bcm2835-codec-isp-proc":0 [ENABLED,IMMUTABLE]
+
+- entity 31: bcm2835-codec-isp-proc (2 pads, 2 links)
+             type Node subtype Unknown flags 0
+	pad0: Sink
+		<- "bcm2835-codec-isp-source":0 [ENABLED,IMMUTABLE]
+	pad1: Source
+		-> "bcm2835-codec-isp-sink":0 [ENABLED,IMMUTABLE]
+
+- entity 34: bcm2835-codec-isp-sink (1 pad, 1 link)
+             type Node subtype V4L flags 0
+             device node name /dev/video12
+	pad0: Sink
+		<- "bcm2835-codec-isp-proc":1 [ENABLED,IMMUTABLE]
+
+- entity 43: bcm2835-codec-image_fx-source (1 pad, 1 link)
+             type Node subtype V4L flags 0
+             device node name /dev/video18
+	pad0: Source
+		-> "bcm2835-codec-image_fx-proc":0 [ENABLED,IMMUTABLE]
+
+- entity 45: bcm2835-codec-image_fx-proc (2 pads, 2 links)
+             type Node subtype Unknown flags 0
+	pad0: Sink
+		<- "bcm2835-codec-image_fx-source":0 [ENABLED,IMMUTABLE]
+	pad1: Source
+		-> "bcm2835-codec-image_fx-sink":0 [ENABLED,IMMUTABLE]
+
+- entity 48: bcm2835-codec-image_fx-sink (1 pad, 1 link)
+             type Node subtype V4L flags 0
+             device node name /dev/video18
+	pad0: Sink
+		<- "bcm2835-codec-image_fx-proc":1 [ENABLED,IMMUTABLE]
+
+- entity 57: bcm2835-codec-encode_image-sour (1 pad, 1 link)
+             type Node subtype V4L flags 0
+             device node name /dev/video31
+	pad0: Source
+		-> "bcm2835-codec-encode_image-proc":0 [ENABLED,IMMUTABLE]
+
+- entity 59: bcm2835-codec-encode_image-proc (2 pads, 2 links)
+             type Node subtype Unknown flags 0
+	pad0: Sink
+		<- "bcm2835-codec-encode_image-sour":0 [ENABLED,IMMUTABLE]
+	pad1: Source
+		-> "bcm2835-codec-encode_image-sink":0 [ENABLED,IMMUTABLE]
+
+- entity 62: bcm2835-codec-encode_image-sink (1 pad, 1 link)
+             type Node subtype V4L flags 0
+             device node name /dev/video31
+	pad0: Sink
+		<- "bcm2835-codec-encode_image-proc":1 [ENABLED,IMMUTABLE]
+
+
+** media-ctl -d 4 -p **
+Media controller API version 6.1.21
+
+Media device information
+------------------------
+driver          rpivid
+model           rpivid
+serial          
+bus info        platform:rpivid
+hw revision     0x0
+driver version  6.1.21
+
+Device topology
+- entity 1: rpivid-source (1 pad, 1 link)
+            type Node subtype V4L flags 0
+            device node name /dev/video19
+	pad0: Source
+		-> "rpivid-proc":0 [ENABLED,IMMUTABLE]
+
+- entity 3: rpivid-proc (2 pads, 2 links)
+            type Node subtype Unknown flags 0
+	pad0: Sink
+		<- "rpivid-source":0 [ENABLED,IMMUTABLE]
+	pad1: Source
+		-> "rpivid-sink":0 [ENABLED,IMMUTABLE]
+
+- entity 6: rpivid-sink (1 pad, 1 link)
+            type Node subtype V4L flags 0
+            device node name /dev/video19
+	pad0: Sink
+		<- "rpivid-proc":1 [ENABLED,IMMUTABLE]
+
+
+--------------------------------------------------------------------------------
+Cameras
+--------------------------------------------------------------------------------
+** libcamera-hello --list-cameras **

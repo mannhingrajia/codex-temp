@@ -6,18 +6,30 @@ plane:
   remote_server_ip  : 144.126.213.3
 
 camera:
-  use_camera        : False
+  use_camera        : True
   show_images       : False
   display_size      : [1920, 1080]
   camera_source     : 0
   video_file        : fake_data/flyover.mp4
+  data_folder    : flight_images/
 
 sensors:
-  port              : /dev/ttyACM0 # raspi port
-  use_fake_data     : True
+  port              : /dev/ttyAMA0 # raspi uart
+  # port              : /dev/ttyUSB0 # raspi usb input
+  baud              : 115200
+  # port              : COM15
+  use_fake_data     : False
+  use_filter        : False
+
+radio:
+    port            : /dev/ttyUSB0
+    baud            : 57600
 
 servo:
-  servo_pin         : 69
+  pin                  : 23 # gpio number on the pi
+  open_position        : 900
+  close_position       : 1350
+
 
 logging:
   level             : INFO # NOTSET, DEBUG, INFO, WARNING, ERROR, CRITICAL
@@ -25,25 +37,21 @@ logging:
 
 # ZMQ data packet specs
 # All data structures also contain a type and timestamp field
-imu_data_structure:
+sensor_data_structure:
   type      : "imu"
-  ax        : None
-  ay        : None
-  az        : None
-  gx        : None
-  gy        : None
-  gz        : None
+  accel_x   : None
+  accel_y   : None
+  accel_z   : None
+  gyro_x    : None
+  gyro_y    : None
+  gyro_z    : None
   mx        : None
   my        : None
   mz        : None
-  timestamp : None # time since epoch in ms
-
-gps_data_structure:
-  type      : "gps"
-  altitude  : None # in ft
-  latitude  : None # in degreeE7
-  longitude : None # in degreeE7
-  bearing   : None # compass heading in degE2 (0 - 360degE2) relative to true north
+  gps_lat   : None
+  gps_lon   : None
+  gps_alt   : None
+  gps_bear  : None
   timestamp : None # time since epoch in ms
 
 img_data_structure:

@@ -1,6 +1,11 @@
 import pigpio
 import time
 import logging
+from pathlib import Path
+import sys
+
+sys.path.append(str(Path(__file__).resolve().parent.parent))
+from utilities.config import Config
 
 
 class Servos:
@@ -8,10 +13,11 @@ class Servos:
 
     def __init__(self):
         try:
+            self.config = Config()
             self.pwm = pigpio.pi()
-            self.servo = 4
-            self.open_pos = 1800
-            self.close_pos = 1150
+            self.servo = self.config.servo["pin"]
+            self.open_pos = self.config.servo["open_position"]
+            self.close_pos = self.config.servo["close_position"]
             self.pwm.set_mode(self.servo, pigpio.OUTPUT)
             self.pwm.set_PWM_frequency(self.servo, 50)
 
@@ -24,7 +30,7 @@ class Servos:
 
     def reset(self):
         logging.info("Resetting servo")
-        self.pwm.set_servo_pulsewidth(self.servo, self.open_pos)
+        self.pwm.set_servo_pulsewidth(self.servo, self.close_pos)
         time.sleep(1)
 
         # Turning off servo
@@ -33,7 +39,7 @@ class Servos:
 
     def drop(self):
         logging.info("Dropping servo")
-        self.pwm.set_servo_pulsewidth(self.servo, self.close_pos)
+        self.pwm.set_servo_pulsewidth(self.servo, self.open_pos)
         time.sleep(1)
 
         # Turning off servo
@@ -43,4 +49,5 @@ class Servos:
 
 if __name__ == "__main__":
     servos = Servos()
-    servos.drop()
+    # servos.drop()
+    servos.reset()

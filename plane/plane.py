@@ -41,6 +41,7 @@ from utilities.config import Config
 from peripherals.comms import PlanePub, PlaneSub
 from peripherals.sensors import Sensors
 from peripherals.servos import Servos
+from peripherals.radio import Radio
 from peripherals.sprite import Pada
 from peripherals.camera import Camera
 from dotenv import load_dotenv
@@ -64,14 +65,15 @@ class Plane:
         # Init zmq publishing queue
         self.zmq_queue = Queue()
 
-        # Init logging and comms
+        # Init logging and comms and makes data logging folder
         self.init_logging()
         self.init_comms()
 
-        # Init sensors, servos, and camera
-        self.sensors = Sensors()
-        self.servos = Servos() if is_raspberrypi() else None
-        self.camera = Camera(self.zmq_queue, self.data_folder)
+        # Init sensors, sensor fusion, servos, and camera
+        self.sensors = Sensors(self.data_folder)
+        self.camera = Camera(self.data_folder)
+
+        self.servos = Servos(self.config.servo) if is_raspberrypi() else None
 
         if self.sensors.fake:
             self.logger.info("Using randomly generated data, is the Pixhawk connected?")
@@ -87,10 +89,13 @@ class Plane:
 
     def preflight_checks(self):
         """Calibrate altitude and starting sensor threads"""
-        self.logger.info("Performing preflight checks.")
-        self.sensors.calibrate_altitude()
-        self.sensors.read_data(self.zmq_queue)
-        self.logger.info("Sensor threads started.")
+        logging.info("Performing preflight checks.")
+        # something should go here one day
+        logging.info("Preflight check done.")
+        #self.sensors.calibrate_altitude()
+        # self.sensors.read_data(self.zmq_queue) uhhh
+        # self.logger.info("Sensor threads started.")
+
 
     def fly(self):
         # Start state machine
@@ -115,6 +120,7 @@ class Plane:
                 self.zmq_queue.put(state_data)
 
             self.state = sm.state
+            print(self.state)
 
             # Read ZMQ socket for new commands from ground
             command = self.read_command()
@@ -126,7 +132,15 @@ class Plane:
 
             elif self.state == States.COLLECT:
                 """Send image + sensor data"""
-                self.camera.read_image()
+
+                # collect
+                image_data = self.camera.read_image()
+                flight_data = self.sensors.read_data()
+
+                # transmit
+                self.zmq_queue.put(image_data)
+                self.radio.send_data(flight_data)
+
                 if command and command.get("type") == "set_target":
                     # Target validation, only change state if target != None
                     if command.get("latitude") and command.get("longitude"):
@@ -146,9 +160,11 @@ class Plane:
                 sm.state = States.READY
 
             elif self.state == States.READY:
-                self.logger.info("Dropping payload.")
-                if self.servos:
+                print("below state check")
+                logging.info("Dropping payload.")
+                if self.servos is not None:
                     self.servos.drop()
+                    print("RAH")
                 sm.state = States.DROPPED
 
             elif self.state == States.DROPPED:
@@ -166,6 +182,7 @@ class Plane:
             # Handle manual override for PADA release
             if command and command.get("type") == "force_drop":
                 sm.state = States.READY
+                print("parsing message")
 
     def init_logging(self):
         """Sets up file directory for writing logs and data."""
@@ -178,11 +195,14 @@ class Plane:
 
         self.data_folder = logging_folder / f"{timestamp}"
         log_file = self.data_folder / "log.txt"
+        flight_data_file = self.data_folder / "flight_data.txt"
 
         # Check if the directories exist and if they don't, make them
         if not os.path.exists(self.data_folder):
             os.makedirs(self.data_folder)
         with open(log_file, "x", encoding="utf-8") as f:
+            pass
+        with open(flight_data_file, "x", encoding="utf-8") as f:
             pass
 
         # Configure logging
@@ -201,7 +221,8 @@ class Plane:
         try:
             self.plane_pub = PlanePub(self.zmq_queue)
             self.plane_sub = PlaneSub()
-            self.logger.info("Sucessfully initialized communication nodes.")
+            self.radio = Radio()
+            logging.info("Sucessfully initialized communication nodes.")
 
         except Exception as e:
             traceback.print_exc()
@@ -214,7 +235,7 @@ class Plane:
         unpacks it, and returns the message received
         """
         try:
-            message = self.plane_sub.read()
+            message = self.radio.read_data()
             if message:
                 self.logger.info(f"Received message from ground: {message}")
             return message
