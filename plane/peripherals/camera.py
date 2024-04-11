@@ -10,7 +10,12 @@ import time
 import atexit
 import getpass
 import sys
-from picamera2 import Picamera2, Preview
+import numpy as np
+
+try:
+    from picamera2 import Picamera2, Preview
+except ImportError:
+    print("I hope this isn't running on the raspberry pi lol")
 
 sys.path.append(str(Path(__file__).resolve().parent.parent))
 from utilities.config import Config
@@ -38,6 +43,12 @@ def add_name_to_image(image):
     )
 
 
+def load_calibration_data():
+    cwd = Path(__file__).resolve().parent / "calibration_data.npz"
+    calibration_data = np.load(cwd)
+    return calibration_data["mtx"], calibration_data["dist"]
+
+
 class Camera:
     def __init__(self, data_folder):
         self.config = Config()
@@ -51,6 +62,7 @@ class Camera:
         if self.use_camera:
             camera_source = self.config.camera["camera_source"]
             self.cap = Picamera2()
+            self.mtx, self.dist = load_calibration_data()
             camera_config = self.cap.create_still_configuration(
                 main={"size": (960, 540)}
             )
@@ -61,14 +73,12 @@ class Camera:
                 Path(__file__).resolve().parent.parent
                 / self.config.camera["video_file"].lower()
             )
-
-        self.cap = Picamera2()
-        self.cap.start()
         atexit.register(self.dispose)
 
     def read_image(self):
         frame = self.cap.capture_array()
         ret = False if frame is None else True
+        frame = cv2.undistort(frame, self.mtx, self.dist, None, self.mtx)
 
         # Loop fake video if not a webcam
         if not ret and not self.use_camera:
@@ -121,7 +131,6 @@ class Camera:
 
     def dispose(self):
         # Release unmanaged resources
-        # self.cap.release()
         cv2.destroyAllWindows()
 
 

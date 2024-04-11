@@ -73,7 +73,7 @@ class Plane:
         self.sensors = Sensors(self.data_folder)
         self.camera = Camera(self.data_folder)
 
-        self.servos = Servos(self.config.servo) if is_raspberrypi() else None
+        self.servos = Servos() if is_raspberrypi() else None
 
         if self.sensors.fake:
             self.logger.info("Using randomly generated data, is the Pixhawk connected?")
@@ -89,13 +89,9 @@ class Plane:
 
     def preflight_checks(self):
         """Calibrate altitude and starting sensor threads"""
-        logging.info("Performing preflight checks.")
-        # something should go here one day
+        logging.info("Calibrating altitude.")
+        self.sensors.calibrate_altitude()
         logging.info("Preflight check done.")
-        #self.sensors.calibrate_altitude()
-        # self.sensors.read_data(self.zmq_queue) uhhh
-        # self.logger.info("Sensor threads started.")
-
 
     def fly(self):
         # Start state machine

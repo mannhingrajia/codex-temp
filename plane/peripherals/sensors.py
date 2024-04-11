@@ -34,6 +34,7 @@ class Sensors:
         except Exception as e:
             logging.info("Sensor Board connection failed, using fake data.")
             self.fake = True
+        self.altitude_offset = 0.0
 
     def read_line(self):
         i = self.buf.find(b"\n")
@@ -61,16 +62,28 @@ class Sensors:
 
     def read_data(self):
         data = self.read_dict()
-
         if self.config.sensors["use_filter"]:
-            data = self.filter.filter(data)
+            data = self.filter.filter_data(data)
         data["time"] = time.time_ns() // 1000000
 
         if self.data_folder is not None:
             with open(self.data_folder / "flight_data.txt", "a") as f:
                 f.write(json.dumps(data) + "\n")
-
+        data["alt"] += self.altitude_offset
         return data
+
+    def calibrate_altitude(self, samples=20):
+        alt_sum = 0.0
+        if self.fake:
+            for i in range(samples):
+                alt = next(self.generator)[2]  # gets generated altitude value in feet
+                alt_sum += alt
+        else:
+            for i in range(samples):
+                data = self.read_data()
+                alt_sum += data["alt"]
+
+        self.altitude_offset = alt_sum / samples  # altitude offset in ft
 
 
 if __name__ == "__main__":

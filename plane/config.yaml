@@ -1,6 +1,6 @@
 # Config file for config stuff
 plane:
-  start_state       : collect # idle, collect
+  start_state       : idle # idle, collect
   pub_port          : 5555
   sub_port          : 5556
   remote_server_ip  : 144.126.213.3
