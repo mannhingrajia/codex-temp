@@ -527,7 +527,7 @@ class GamerGui(QMainWindow):
         pred_lat, pred_long = calculate_unknown_gps_point(
             reference_point1, reference_point2, unknown_point
         )
-        target_name = f"g{self.predictions_sent_count}"
+        target_name = f"G{self.predictions_sent_count}"
         self.logger.info(f"Prediction {target_name}: {[pred_lat, pred_long]}")
         if not gps.gps_make_sense(pred_lat, pred_long):
             self.logger.warning(f"Prediction {[pred_lat, pred_long]} is not sensible!")

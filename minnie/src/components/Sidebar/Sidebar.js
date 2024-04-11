@@ -4,42 +4,21 @@ import './Sidebar.css';
 /**
  * Sidebar Component
  *
- * Displays a sidebar with a list of keys from local storage.
- * Allows users to select a key and copy its value to the clipboard.
- *
- * @param {function} onKeySelection - Function to handle key selection.
- * @param {boolean} newSidebarKeys - Boolean indicating if new keys are added to local storage.
+ * Displays a sidebar with the list of predictions
+ * Allows users to select a prediction and copy its prediction coords to the clipboard.
  */
-const Sidebar = ({ onKeySelection, newSidebarKeys }) => {
-  const [localStorageKeys, setLocalStorageKeys] = useState([]);
+const Sidebar = ({ allPredictions, selectedPrediction, onKeySelection }) => {
   const [copiedKey, setCopiedKey] = useState('');
 
-  // useEffect to rerender Sidebar if new localStorage keys have been added
-  useEffect(() => {
-    // Get the keys from localStorage and parse them into an array of objects
-    const keys = Object.keys(localStorage).map(key => {
-      const storedData = JSON.parse(localStorage.getItem(key));
-      return { key, predict_count: storedData.predict_count };
-    });
-
-    // Store keys in decreasing order of image_count
-    keys.sort((a, b) => a.predict_count - b.predict_count);
-    const sortedKeys = keys.map(item => item.key);
-    setLocalStorageKeys(sortedKeys);
-  }, [newSidebarKeys]);
-
-  // Function to handle key click event
-  const handleKeyClick = (key, message) => {
-    // Call the onKeySelection prop with the selected key
+  // Function to handle click events on prediction keys
+  const handleClickEvent = (key, message) => {
     onKeySelection(key);
-
-    // Copy the key to the clipboard
     navigator.clipboard.writeText(message)
       .then(() => {
         setCopiedKey(key);
         setTimeout(() => {
           setCopiedKey('');
-        }, 2000);
+        }, 1000);
       })
       .catch((error) => {
         console.error('Failed to copy: ', error);
@@ -48,14 +27,14 @@ const Sidebar = ({ onKeySelection, newSidebarKeys }) => {
 
   return (
     <div className='data-block'>
-      <img className='logo' src="\white_logo.png" alt="aero logo"></img>
-      <ul className='localStorage-keys'>
-        {localStorageKeys.map((key) => {
-          const storedData = JSON.parse(localStorage.getItem(key));
-          const message = `${storedData.predict.lat}, ${storedData.predict.lng}`
+      <img className='logo' src="\aero_white.png" alt="aero logo"></img>
+      <ul className='allPredictions'>
+        {allPredictions.map((prediction) => {
+          const key = prediction.predict_count;
+          const message = `${prediction.predict.lat}, ${prediction.predict.lng}`
           return (
-            <li key={key} onClick={() => handleKeyClick(key, message)}>
-              {copiedKey === key ? '✓ Copied!' : `G${storedData.predict_count}`}
+            <li key={key} onClick={() => handleClickEvent(key, message)} className={selectedPrediction === key ? 'selected' : ''}>
+              {copiedKey === key ? '✓ Copied!' : `G${key}`}
             </li>
           );
         })}
