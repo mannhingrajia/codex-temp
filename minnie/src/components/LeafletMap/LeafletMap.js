@@ -28,6 +28,7 @@ const LeafletMap = ({ selectedKey, onNewKeysAdded}) => {
     predict: L.latLng(49.25868283986185, -123.24263336865387),
     composite_image: '',
     predict_count: -1,
+    path: [],
   });
 
     // Icons for different marker colors
@@ -59,6 +60,20 @@ const LeafletMap = ({ selectedKey, onNewKeysAdded}) => {
     popupAnchor: [1, -34],
   });
 
+  function calculateBearing(start_point, end_point) {
+    const lat1 = start_point.lat;
+    const lon1 = start_point.lng;
+    const lat2 = end_point.lat;
+    const lon2 = end_point.lng;
+
+    const y = Math.sin(lon2 - lon1) * Math.cos(lat2);
+    const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(lon2 - lon1);
+    let bearing = (Math.atan2(y, x) * 180) / Math.PI;
+    bearing = (bearing + 180 + 90) % 360;
+
+    return bearing;
+  }
+
   // useEffect for setting imageData to selected prediction
   useEffect(() => {
     const storedImageData = localStorage.getItem(selectedKey);
@@ -85,6 +100,13 @@ const LeafletMap = ({ selectedKey, onNewKeysAdded}) => {
         console.log('Received data from websocket');
         const imagedata = JSON.parse(event.data);
 
+        // we receive the path gps coordinates in an array of arrays
+        // we need to combine them into a single array with L.latLng objects
+        const path = [];
+        for (let i = 0; i < imagedata.path.length; i++) {
+          path.push(L.latLng(imagedata.path[i][0], imagedata.path[i][1]));
+        }
+
         setImageData((prevData) => ({
           ...prevData,
           topleft: L.latLng(imagedata.top_left_gps_lat, imagedata.top_left_gps_long),
@@ -93,6 +115,7 @@ const LeafletMap = ({ selectedKey, onNewKeysAdded}) => {
           predict: L.latLng(imagedata.predict_gps_lat, imagedata.predict_gps_long),
           composite_image: imagedata.composite_image,
           predict_count: imagedata.predict_count,
+          path: path,
         }));
       };
 
@@ -157,6 +180,27 @@ const LeafletMap = ({ selectedKey, onNewKeysAdded}) => {
 
           // Overlay composite image and add pin on predicted gps point
           L.imageOverlay.rotated(image_html, imageData.topleft, imageData.topright, imageData.bottomleft).addTo(map);
+
+          // Display path on map using circles
+          for (let i = 0; i < imageData.path.length; i++) {
+            L.circle(imageData.path[i], {
+              fillOpacity: 1,
+              radius: 0.3
+            }).addTo(map);
+          }
+
+          if (imageData.path.length > 1) {
+            var last = imageData.path.length - 1;
+            var bearing = calculateBearing(imageData.path[last - 1], imageData.path[last]);
+            L.marker(imageData.path[last], {
+              icon: L.divIcon({
+                className: 'plane',
+                iconAnchor: [0, 25],
+                html: `<img src=${"/airplane.png"} style="transform-origin: left center; transform: rotate(${bearing}deg);" width="50" height="50">`
+              })
+            }).addTo(map);
+          }
+
         } catch (error) {
           console.log(error);
         }

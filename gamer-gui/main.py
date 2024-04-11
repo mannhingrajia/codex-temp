@@ -460,6 +460,10 @@ class GamerGui(QMainWindow):
         lat1, long1 = self.redis.get_gps_data_from_timestamp(timestamp1)
         lat2, long2 = self.redis.get_gps_data_from_timestamp(timestamp2)
 
+        self.flight_path = self.redis.get_gps_data_between_timestamps(
+            timestamp1, timestamp2
+        )
+
         self.logger.info(
             f"Lat, long for images 1 and 2: {lat1}, {long1}, {lat2}, {long2}"
         )
@@ -563,11 +567,14 @@ class GamerGui(QMainWindow):
             "predict_gps_long": pred_long,
             "composite_image": base64_image,
             "predict_count": self.predictions_sent_count,
+            "path": self.flight_path,
         }
+
         self.last_sent_data = data
         self.minnie_pub.send_json(data)
         self.logger.info("Sent data to minnie")
         self.coords = None
+        self.flight_path = None
         self.predictions_sent_count += 1
 
     def check_force_drop(self, value):

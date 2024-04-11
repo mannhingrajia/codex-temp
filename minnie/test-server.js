@@ -22,7 +22,7 @@ wss.on('connection', function connection(ws) {
     });
 
     // Send data to client when a new client connects
-    for (let i = 1; i <= 6; i++) {
+    for (let i = 0; i <= 4; i++) {
         const filename = `./test-data/${i}.json`;
 
         try {

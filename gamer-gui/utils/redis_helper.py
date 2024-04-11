@@ -66,7 +66,30 @@ class GGuiRedis(redis.Redis):
         ) / (upper_timestamp - lower_timestamp)
         return lat, long
 
-    # target_prediction hash helper
+    def get_gps_data_between_timestamps(self, timestamp1, timestamp2, max_samples=25):
+        """
+        Get the most relevant GPS data before, between, and after two timestamps.
+        """
+        first_timestamp = min(timestamp1, timestamp2)
+        second_timestamp = max(timestamp1, timestamp2)
+
+        gps_data = []
+        for _, data in self.xrange(
+            "gps", min=str(first_timestamp), max=str(second_timestamp)
+        ):
+            try:
+                lat, long = float(data.get("lat")), float(data.get("long"))
+                gps_data.append((lat, long))
+            except TypeError:
+                continue
+
+        # Downsample gps data to 25 points
+        num_samples = len(gps_data)
+        if num_samples > max_samples:
+            gps_data = gps_data[:: num_samples // max_samples]
+
+        return gps_data
+
     def get_prediction_lat_long_from_redis(self, key):
         """
         Get the prediction from redis, which is a list of dictionaries
