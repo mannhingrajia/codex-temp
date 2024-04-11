@@ -13,7 +13,6 @@ import sys
 from threading import Thread
 from time import sleep
 import json
-import queue
 from pathlib import Path
 import multiprocessing
 import ctypes
@@ -96,7 +95,10 @@ class GamerGui(QMainWindow):
         self.showNormal()  # if we're fullscreen, popups from image stitching won't show properly
         self.showMaximized()  # fill screen, allow opencv popup
 
-        # angel set-up
+        self.is_paused = False  # for pausing the image queue stream
+        self.was_paused = True  # state check for logging and stream pausing
+
+        # angel, yolov9 model set-up
         # self.angel = Angel()
         # self.angel.setup()
 
@@ -115,7 +117,7 @@ class GamerGui(QMainWindow):
         # Connect signals to slots
         self.ui.close_button.clicked.connect(self.window_close)
         self.ui.minimize_button.clicked.connect(self.window_minimize)
-        self.gallery_buffer = deque(maxlen=5)
+        self.gallery_buffer = deque()
         self.images_signal.connect(self.update_gallery)
 
         self.setup_ui()
@@ -124,7 +126,6 @@ class GamerGui(QMainWindow):
         self.eventFilter = GamerGuiKeyPressFilter(parent=self)
         self.installEventFilter(self.eventFilter)
 
-        self.image_queue = queue.Queue()
         try:
             self.redis = redis_helper.GGuiRedis(
                 host="127.0.0.1",
@@ -138,6 +139,9 @@ class GamerGui(QMainWindow):
         except redis.exceptions.ConnectionError:
             self.logger.error("Could not connect to redis. Is it running?")
             sys.exit(1)
+        self.redis.clear_queue(
+            "image_queue"
+        )  # clearing queue because queue might have old data from old sessions
 
         # make minnie publisher server
         try:
@@ -148,8 +152,8 @@ class GamerGui(QMainWindow):
         except Exception as e:
             self.logger.error(f"Could not connect to minnie: {e}")
         # read images from redis and put them in threadsafe queue
-        img_read_thread = Thread(target=self.read_images_to_buffer, daemon=True)
-        img_read_thread.start()
+        # img_read_thread = Thread(target=self.read_images_to_buffer, daemon=True)
+        # img_read_thread.start()
 
         # take them out at a slower rate and put them in the gallery
         gallery_filling_thread = Thread(
@@ -233,91 +237,94 @@ class GamerGui(QMainWindow):
         return logger
 
     # the principal functions below are laid out somewhat in the order in which images go through Gamer GUI
-    def read_images_to_buffer(self):
-        """
-        Function running in separate thread that fetches images to put in a queue.
-        Can either use fake data or real data from redis pubsub.
-        """
-        # real data from redis
-        while True:
-            try:
-                for message in self.listener.listen():
-                    if message.get("data") == 1:
-                        self.logger.info("Skipped starter messages from redis pubsub")
-                        continue
-                    image_dict = json.loads(message.get("data"))
-                    image = np.asarray(image_dict.get("image"), dtype="uint8")
-                    frame = cv2.imdecode(image, -1)
-                    timestamp = image_dict.get("time")
-                    self.image_queue.put((timestamp, frame))
-                    # print("Received image from Redis")
-            except Exception as e:
-                # redis crashed, reopen it
-                self.logger.error(f"Redis crashed, reopening it: {e}")
-                import time
-
-                time.sleep(2)
-                self.redis = redis_helper.GGuiRedis(
-                    host="127.0.0.1",
-                    port=6379,
-                    decode_responses=True,
-                    socket_keepalive=True,
-                )
-                self.listener = self.redis.pubsub()
-                self.listener.subscribe("image")
 
     def read_images_from_buffer(self):
         """
-        Function constantly reading images from the queue in a thread, storing them in variable and triggering the
-        signal that updates the gallery.
+        Continuously reads images from the Redis queue, adjusting processing based on the application's state.
+        It processes a larger batch upon resuming to catch up with the high rate of incoming images.
         """
         while True:
-            try:
-                timestamp, frame = self.image_queue.get(block=False)
-            except Exception:
-                # queue is empty, but this happens a lot so don't log anything otherwise segfault
+            if self.is_paused:
+                self.was_paused = True  # status for pause to handle a larger batch when resuming after pause
+                sleep(1)
                 continue
-            self.timestamp = timestamp
-            self.frame = frame
-            self.images_signal.emit()
-            sleep(0.1)
+
+            try:
+                queue_length = self.redis.llen("image_queue")
+                if self.was_paused:
+                    # Determine a dynamic batch size based on queue length after pausing
+                    batch_size = min(
+                        max(30, queue_length // 10), 90
+                    )  # Ddjust batch size dynamically based on queue size
+                    self.was_paused = False
+                else:
+                    batch_size = 30  # Standard batch size, assuming 30 fps
+
+                for _ in range(batch_size):
+                    image_data = self.redis.dequeue_image(
+                        "image_queue"
+                    )  # adjusted to use the new queue method since no pubsub
+                    if image_data:
+                        image = np.asarray(image_data["image"], dtype=np.uint8)
+                        frame = cv2.imdecode(image, -1)
+                        timestamp = image_data["time"]
+
+                        self.timestamp = timestamp
+                        self.frame = frame
+                        self.images_signal.emit()
+
+                sleep(
+                    0.033
+                )  # sleep to match the incoming image rate as close as possible
+
+            except Exception as e:
+                self.logger.error(f"Error fetching images from Redis: {e}")
+                sleep(0.1)
 
     @QtCore.Slot()
     def update_gallery(self):
         """
-        Called when image signal is fired. Gets the next image and data and adds it to the gallery in a GalleryImage
+        Updates the gallery by dynamically releasing images from the redis queue into the UI.
+        Amount released depends on how big the queue is.
         """
-
         if self.frame is None:
             return
 
-        # convert opencv image to rgb, and resize. Medium frame is for display,
-        # smaller frame is for the gallery and staging area
-        frame_medium = cv2.resize(
-            self.frame, dsize=(800, 450)
-        )  # 960, 540 if you can, but can be too wide
+        # medium frame is for stitching and image area,
+        # small frame is for gallery and staging area
+        frame_medium = cv2.resize(self.frame, dsize=(800, 450))
         frame_medium = cv2.cvtColor(frame_medium, cv2.COLOR_BGR2RGB)
-        frame_small = cv2.resize(frame_medium, dsize=(192, 108))  # 128,72
+        frame_small = cv2.resize(frame_medium, dsize=(192, 108))
 
-        # instantiate custom widget to store data, frame, and Qlabel
         new_label = GalleryImage(self.timestamp, frame_medium, frame_small)
-
-        # the way to show an image is to make a QImage, convert to a pixmap, first and then set the label pixmap to it
         image = cv_image_to_pixmap(frame_small)
         new_label.setPixmap(image)
         new_label.setMargin(5)
-        if len(self.gallery_buffer) < 5:
-            self.gallery_buffer.append(new_label)
+
+        self.gallery_buffer.append(new_label)
+        # If not paused, release images one by one; otherwise, check for batch release post-pause
+        if not self.is_paused:
+            self.release_image_from_buffer()
+        elif (
+            len(self.gallery_buffer) >= 90
+        ):  # Example threshold for a significant catch-up
+            for _ in range(
+                min(len(self.gallery_buffer), 30)
+            ):  # Example batch size for release
+                self.release_image_from_buffer()
+
+    def release_image_from_buffer(self):
+        """
+        Helper function to move an image from the buffer to the UI gallery.
+        """
+        if not self.gallery_buffer:
             return
-        else:
-            for i in range(5):
-                new_label = self.gallery_buffer.popleft()
-                # now that we have the new_label, put it into the gallery by making a QListWidgetItem,
-                # inserting it into the gallery, and then setting its widget to the new_label
-                list_widget_item = QtWidgets.QListWidgetItem()
-                list_widget_item.setSizeHint(new_label.sizeHint())
-                self.ui.gallery.addItem(list_widget_item)
-                self.ui.gallery.setItemWidget(list_widget_item, new_label)
+
+        new_label = self.gallery_buffer.popleft()
+        list_widget_item = QtWidgets.QListWidgetItem()
+        list_widget_item.setSizeHint(new_label.sizeHint())
+        self.ui.gallery.addItem(list_widget_item)
+        self.ui.gallery.setItemWidget(list_widget_item, new_label)
 
     def gallery_clicked(self, item: QtWidgets.QListWidgetItem):
         """When a gallery image is clicked, show the image in the main image area"""
@@ -687,6 +694,11 @@ class GamerGui(QMainWindow):
         self.minnie_pub.send_json(self.last_sent_data)
         self.logger.info("Resent data to minnie")
 
+    def closeEvent(self, event):
+        # cleaning up and shutting down queue here (doesn't work if using ctrl+c so at the start is setup, slight redundancy)
+        self.redis.clear_queue("image_queue")
+        super().closeEvent(event)
+
 
 # A few helpers
 class GamerGuiKeyPressFilter(QObject):
@@ -705,6 +717,12 @@ class GamerGuiKeyPressFilter(QObject):
                     and event.key() == Qt.Key.Key_F
                 ):  # exit fullscreen
                     widget.showNormal()
+            if text == "p":
+                # Toggle the is_paused state
+                widget.is_paused = not widget.is_paused
+                widget.logger.info(
+                    f"Image stream {'paused' if widget.is_paused else 'resumed'}."
+                )
             elif text == "s":
                 widget.stage_current_pic()
             elif text == "x":

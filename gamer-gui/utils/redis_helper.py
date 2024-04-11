@@ -2,12 +2,32 @@
 
 import redis
 import json
+from multiprocessing import Process
 
 
 class GGuiRedis(redis.Redis):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
+    # image queue helpers
+    def enqueue_image(self, queue_name, image_data):
+        """Enqueues an image into the specified Redis queue."""
+        self.lpush(queue_name, json.dumps(image_data))
+
+    def dequeue_image(self, queue_name):
+        """Dequeues an image from the specified Redis queue."""
+        data = self.rpop(queue_name)
+        if data:
+            return json.loads(data)
+        return None
+
+    # important because the queue often doesn't clear itself on force close or crash, so it pulls out stale data
+    def clear_queue(self, queue_name="image_queue"):
+        """Clears all data from a specified Redis queue."""
+        self.delete(queue_name)
+        print(f"Redis queue '{queue_name}' cleared.")
+
+    # gps stream helper
     def get_gps_data_from_timestamp(self, timestamp):
         """
         Find the closest timestamp key in the 'gps' hash in Redis and get its value
@@ -46,6 +66,7 @@ class GGuiRedis(redis.Redis):
         ) / (upper_timestamp - lower_timestamp)
         return lat, long
 
+    # target_prediction hash helper
     def get_prediction_lat_long_from_redis(self, key):
         """
         Get the prediction from redis, which is a list of dictionaries
