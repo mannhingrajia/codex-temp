@@ -723,7 +723,10 @@ class GamerGuiKeyPressFilter(QObject):
                     event.modifiers() == Qt.ControlModifier
                     and event.key() == Qt.Key.Key_F
                 ):  # exit fullscreen
-                    widget.showNormal()
+                    if widget.isMaximized():
+                        widget.showNormal()
+                    else:
+                        widget.showMaximized()
             if text == "p":
                 # Toggle the is_paused state
                 widget.is_paused = not widget.is_paused
