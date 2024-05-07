@@ -8,6 +8,7 @@ import logging
 from threading import Thread
 import sys
 from pathlib import Path
+from collections import deque
 
 import zmq
 from zmq.error import Again
@@ -20,7 +21,7 @@ from ubcaerodesign.networking import make_zmq_socket
 
 
 class PlanePub:
-    def __init__(self, zmq_queue):
+    def __init__(self, zmq_queue: deque):
         """
         Transmit data to the server. If remote_server, connect to it, otherwise connect to localhost.
         Args:
@@ -40,7 +41,7 @@ class PlanePub:
         zmq_publisher = Thread(target=self.send, daemon=True, args=(zmq_queue,))
         zmq_publisher.start()
 
-    def send(self, zmq_queue):
+    def send(self, zmq_queue: deque):
         """
         Reads from the queues to try and find matching data-image pairs,
         and sends them, async or something i hope
@@ -48,11 +49,13 @@ class PlanePub:
         """
         while True:
             try:
-                item = zmq_queue.get(block=False)
-            except:
+                if deque:
+                    item = zmq_queue.popleft()
+                else:
+                    continue
+            except Exception as e:
                 continue
 
-            logging.debug(f"Publishing data of type {item['type']}")
             self.data_pub.send_json(item)
 
 

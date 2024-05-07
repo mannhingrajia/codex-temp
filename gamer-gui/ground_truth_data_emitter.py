@@ -88,16 +88,10 @@ def publish_images_and_flight_data(server_ip, ground_pub_port=5555, delay_s=0.1)
         while (serial_send := redis_inst.rpop("serial_send_queue")) is not None:
             # serial send is a json string, decode to check if it's a pada drop
             print(f"Interpreting serial data: {serial_send}")
-            try:
-                data = json.loads(serial_send)
-            except (
-                json.decoder.JSONDecodeError
-            ):  # if for some reason it's invalid, don't crash this process
-                print(f"Bad data in send queue (JSON Decode): {serial_send}")
-                continue
+            data = serial_send
 
             # if we send any pada-dropping commands, set pada_dropped to true
-            if data.get("type") in ["set_target", "force_drop"]:
+            if "drop" in data.lower():
                 pada_dropped = True
 
         image_path = all_images[image_index % num_images]  # loop through images forever
@@ -117,7 +111,7 @@ def publish_images_and_flight_data(server_ip, ground_pub_port=5555, delay_s=0.1)
         gps_data_dict = {
             "alt": metadata["alt"],
             "lat": metadata["lat"],
-            "long": metadata["long"],
+            "lon": metadata["long"],
         }
         redis_inst.xadd("gps", gps_data_dict, id=str(timestamp))
 
@@ -131,7 +125,7 @@ def publish_images_and_flight_data(server_ip, ground_pub_port=5555, delay_s=0.1)
             "aircraft_alt": altitude,
             "pada_alt": pada_altitude,
             "pada_dropped": pada_dropped,
-            "time": int(time.time() * 1000),
+            "time": int(time.time_ns() / 1000000),
         }
         icarus_publisher.send_json(icarus_data)
 

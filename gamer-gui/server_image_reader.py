@@ -19,9 +19,7 @@ def read_images(local, ground_sub_port):
         server_ip, ground_sub_port, "image_reader", connect_or_bind, "sub"
     )
 
-    while True:
-        time.sleep(0.1)  # adjust to manage the incoming data rate
-
+    while True:  # adjust to manage the incoming data rate
         try:
             # receive data from ZMQ socket
             data = ground_sub.recv_json()

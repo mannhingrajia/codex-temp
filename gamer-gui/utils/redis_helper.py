@@ -2,6 +2,7 @@
 
 import redis
 import json
+import traceback
 from multiprocessing import Process
 
 
@@ -34,7 +35,7 @@ class GGuiRedis(redis.Redis):
         """
         # Find the closest timestamp less than or equal to the given timestamp using xrange
 
-        lower_timestamp, lower_data = self.xrange(
+        lower_timestamp, lower_data = self.xrevrange(
             "gps", min="-", max=str(timestamp), count=1
         )[0]
         # Find the closest timestamp greater than the given timestamp
@@ -45,19 +46,29 @@ class GGuiRedis(redis.Redis):
         lower_timestamp, upper_timestamp = int(lower_timestamp[:-2]), int(
             upper_timestamp[:-2]
         )
+
+        print(
+            f"Lower timestamp off by {abs(timestamp - lower_timestamp)}, upper by {abs(timestamp - upper_timestamp)}"
+        )
+
         # get latitude, longitude, bearing from the data
         try:
             lower_lat, lower_long = (
                 float(lower_data.get("lat")),
-                float(lower_data.get("long")),
+                float(lower_data.get("lon")),
             )
             upper_lat, upper_long = (
                 float(upper_data.get("lat")),
-                float(upper_data.get("long")),
+                float(upper_data.get("lon")),
             )
-        except TypeError:  # happens when some of the data is None
+        except TypeError as e:  # happens when some of the data is None
+            traceback.print_exc()
             return None, None
+        if lower_timestamp == upper_timestamp:
+            # if its the same, just send it
+            return lower_lat, lower_long
         # interpolate between the two points using timestamp
+
         lat = lower_lat + (upper_lat - lower_lat) * (timestamp - lower_timestamp) / (
             upper_timestamp - lower_timestamp
         )
@@ -65,6 +76,42 @@ class GGuiRedis(redis.Redis):
             timestamp - lower_timestamp
         ) / (upper_timestamp - lower_timestamp)
         return lat, long
+
+    def get_pitch_roll_from_timestamp(self, timestamp):
+        print(f"looking for data at {timestamp}")
+        # yaw not needed for skew correction
+        lower_timestamp, lower_data = self.xrevrange(
+            "gps", min="-", max=str(timestamp), count=1
+        )[0]
+        print(lower_data)
+        upper_timestamp, upper_data = self.xrange(
+            "gps", min=str(timestamp), max="+", count=1
+        )[0]
+        lower_timestamp, upper_timestamp = int(lower_timestamp[:-2]), int(
+            upper_timestamp[:-2]
+        )
+        print(
+            f"Lower timestamp off by {abs(timestamp - lower_timestamp)}, upper by {abs(timestamp - upper_timestamp)}"
+        )
+        try:
+            lower_pitch, lower_roll = (
+                float(lower_data.get("pitch")),
+                float(lower_data.get("roll")),
+            )
+            upper_pitch, upper_roll = (
+                float(upper_data.get("pitch")),
+                float(upper_data.get("roll")),
+            )
+        except TypeError as e:
+            traceback.print_exc()
+            return None, None
+        pitch = lower_pitch + (upper_pitch - lower_pitch) * (
+            timestamp - lower_timestamp
+        ) / (upper_timestamp - lower_timestamp)
+        roll = lower_roll + (upper_roll - lower_roll) * (
+            timestamp - lower_timestamp
+        ) / (upper_timestamp - lower_timestamp)
+        return pitch, roll
 
     def get_gps_data_between_timestamps(self, timestamp1, timestamp2, max_samples=25):
         """

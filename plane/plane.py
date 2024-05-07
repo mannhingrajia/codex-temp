@@ -46,15 +46,17 @@ from peripherals.sprite import Pada
 from peripherals.camera import Camera
 from dotenv import load_dotenv
 from pathlib import Path
+from threading import Thread, Event
+from collections import deque
 
 from ubcaerodesign.networking import get_logger
 
 
 class Plane:
-    def __init__(self):
+    def __init__(self, radio_only=False):
         # Init config
         self.config = Config()
-
+        self.radio_only = radio_only
         # Init plane state
         self.state = (
             States.COLLECT
@@ -62,18 +64,31 @@ class Plane:
             else States.IDLE
         )
 
+        self.times_dropped = 0
+
         # Init zmq publishing queue
-        self.zmq_queue = Queue()
+        self.zmq_queue = deque(maxlen=50)
+        self.sensor_queue = Queue()
 
         # Init logging and comms and makes data logging folder
         self.init_logging()
         self.init_comms()
 
         # Init sensors, sensor fusion, servos, and camera
-        self.sensors = Sensors(self.data_folder)
-        self.camera = Camera(self.data_folder)
+        self.logger.info("Starting sensors")
+        self.sensors = Sensors(self.sensor_queue, self.data_folder)
+        sensors_thread = Thread(target=self.sensors.read_in_thread, daemon=True)
+        sensors_thread.start()
+        self.logger.info("Starting camera")
+        self.camera_thread = None
 
+        if not self.radio_only:
+            self.camera = Camera(self.data_folder, self.zmq_queue)
+            self.camera_stop_event = Event()
+        self.logger.info("Starting servos")
         self.servos = Servos() if is_raspberrypi() else None
+        if self.servos is not None:
+            self.servos.reset()
 
         if self.sensors.fake:
             self.logger.info("Using randomly generated data, is the Pixhawk connected?")
@@ -87,98 +102,63 @@ class Plane:
             self.logger.error(f"Exiting state machine. {e}")
             traceback.print_exc()
 
-    def preflight_checks(self):
-        """Calibrate altitude and starting sensor threads"""
-        logging.info("Calibrating altitude.")
-        self.sensors.calibrate_altitude()
-        logging.info("Preflight check done.")
-
     def fly(self):
-        # Start state machine
-        sm = StateMachine(self.state)
-        self.logger.info("Starting State Machine.")
-        self.preflight_checks()
+        logging.info("Emptying serial radio queue")
+        while self.read_command() is not None:
+            continue
+        logging.info("Starting fly while loop.")
 
-        target_lat = None
-        target_long = None
+        collect_images = False
+        force_drop_count = 0
+        stop_drop_count = 0
+        loop_counter = 0
 
-        # Working loop
-        while sm.state != States.STOP:
-            # Set self.state to sm.state
-            if self.state != sm.state:
-                # Push plane state data packet to zmq queue
-                self.logger.info("State changed to " + str(sm.state)[7:])
-                state_data = copy(self.config.state_format)
-                state_data["state"] = str(sm.state)[
-                    7:
-                ]  # Need to convert to string or else ZMQ can't serialize the data
-                state_data["timestamp"] = time.time_ns() // 1000000
-                self.zmq_queue.put(state_data)
-
-            self.state = sm.state
-            print(self.state)
-
+        while True:
             # Read ZMQ socket for new commands from ground
             command = self.read_command()
 
-            if self.state == States.IDLE:
-                """Just send sensor data, just wait for ground to send start command"""
-                if command and command.get("type") == "capture":
-                    self.camera.read_image()
+            if command is not None:
+                command = command.lower()
+                logging.info(f"Received command: {command}")
+                if "stop" in command:
+                    stop_drop_count += 1
+                    if stop_drop_count % 2 == 0:
+                        sys.exit(0)
 
-            elif self.state == States.COLLECT:
-                """Send image + sensor data"""
+                elif "force" in command:
+                    if self.servos is not None:
+                        force_drop_count += 1
+                        if force_drop_count % 3 == 0:
+                            self.servos.go_crazy()
+                        else:
+                            self.servos.drop()
 
-                # collect
-                image_data = self.camera.read_image()
-                flight_data = self.sensors.read_data()
+                elif "collect" in command:
+                    collect_images = True
 
-                # transmit
-                self.zmq_queue.put(image_data)
+                elif "idle" in command:
+                    collect_images = False
+
+            if collect_images and not self.radio_only:
+                if self.camera_thread is None or not self.camera_thread.is_alive():
+                    self.camera_thread = Thread(
+                        target=self.camera.read_image_into_queue_async,
+                        daemon=True,
+                        args=(self.camera_stop_event,),
+                    )
+                    self.camera_thread.start()
+            elif self.camera_thread is not None and self.camera_thread.is_alive():
+                self.camera_stop_event.set()
+                self.camera_thread.join()
+                self.camera_thread = None
+
+            while not self.sensor_queue.empty():
+                flight_data = self.sensor_queue.get()
                 self.radio.send_data(flight_data)
 
-                if command and command.get("type") == "set_target":
-                    # Target validation, only change state if target != None
-                    if command.get("latitude") and command.get("longitude"):
-                        target_lat = command.get("latitude")
-                        target_long = command.get("longitude")
-                        sm.state = States.GPS_AVAIL
-
-            elif self.state == States.GPS_AVAIL:
-                """Get GPS coordinates from command and arm PADA"""
-                self.logger.info("Got GPS coordinates, sending to PADA.")
-                sm.state = States.ARMING_PADA
-
-            # Blocking until PADA is armed
-            elif self.state == States.ARMING_PADA:
-                self.logger.info("Waiting for PADA to finish arming.")
-                self.arm_pada(target_lat, target_long)
-                sm.state = States.READY
-
-            elif self.state == States.READY:
-                print("below state check")
-                logging.info("Dropping payload.")
-                if self.servos is not None:
-                    self.servos.drop()
-                    print("RAH")
-                sm.state = States.DROPPED
-
-            elif self.state == States.DROPPED:
-                self.logger.info("PADA Dropped, continuing to collect data.")
-                sm.state = States.COLLECT
-
-            elif self.state == States.STOP:
-                self.camera.dispose()
-
-            # Handle manual override for state
-            if command and command.get("type") == "set_state":
-                force_state = command.get("state")
-                sm.state = sm.states_lookup[force_state]
-
-            # Handle manual override for PADA release
-            if command and command.get("type") == "force_drop":
-                sm.state = States.READY
-                print("parsing message")
+            loop_counter += 1
+            if loop_counter % 10000 == 0:
+                self.logger.info(f"Loop count: {loop_counter}")
 
     def init_logging(self):
         """Sets up file directory for writing logs and data."""
@@ -215,10 +195,14 @@ class Plane:
         Starts all the sockets used to transmit and receive flight data and images
         """
         try:
-            self.plane_pub = PlanePub(self.zmq_queue)
-            self.plane_sub = PlaneSub()
+            self.logger.info("Starting plane_pub")
+            if not self.radio_only:
+                self.plane_pub = PlanePub(self.zmq_queue)
+            # self.logger.info("Starting plane_sub")
+            # self.plane_sub = PlaneSub()
+            self.logger.info("Starting Radio")
             self.radio = Radio()
-            logging.info("Sucessfully initialized communication nodes.")
+            self.logger.info("Successfully initialized communication nodes.")
 
         except Exception as e:
             traceback.print_exc()
@@ -248,4 +232,7 @@ class Plane:
 
 
 if __name__ == "__main__":
-    plane = Plane()
+    if len(sys.argv) > 1:
+        plane = Plane(radio_only=True)
+    else:
+        plane = Plane()

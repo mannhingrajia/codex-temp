@@ -19,6 +19,7 @@ import ctypes
 import platform
 import argparse
 from collections import deque
+import requests
 
 # Third-party libraries
 import cv2
@@ -49,6 +50,7 @@ from utils.image_helper import (
     image_to_base64,
 )
 import utils.redis_helper as redis_helper
+from save_redis import save_redis_data
 
 
 from ui_gamergui import Ui_MainWindow
@@ -57,6 +59,7 @@ from serial_radio import get_ports, select_serial_port, read_and_write_serial
 from server_image_reader import read_images
 from utils.cv_image_stitcher import OpenCVStitcher
 from utils.custom_image_stitcher import CustomStitcher
+from utils.skew_correction import perspective_correction
 
 
 class GamerGui(QMainWindow):
@@ -71,8 +74,8 @@ class GamerGui(QMainWindow):
     angle = None
     timestamp = None
     frame = None
-    static_lat = 42
-    static_long = -42
+    static_lat = 34.175156
+    static_long = -118.481376
     chosen_lat_long = None
     predictions_sent_count = 0
     center_predictions_sent_count = 0
@@ -81,6 +84,7 @@ class GamerGui(QMainWindow):
     picked_tl_label = None
     coords = None
     last_sent_data = None
+    images_added_count = 0
 
     # doesn't exist unless on Windows
     if platform.system() == "Windows":
@@ -139,10 +143,13 @@ class GamerGui(QMainWindow):
         except redis.exceptions.ConnectionError:
             self.logger.error("Could not connect to redis. Is it running?")
             sys.exit(1)
+
+        self.logger.info("Resetting gps stream and image queue in Redis")
         self.redis.clear_queue(
             "image_queue"
         )  # clearing queue because queue might have old data from old sessions
-
+        # delete redis gps stream just in case there is xadd issues
+        self.redis.xtrim("gps", minid="0", approximate=True)
         # make minnie publisher server
         try:
             self.minnie_pub = make_zmq_socket(
@@ -167,6 +174,13 @@ class GamerGui(QMainWindow):
         )  # if publishing to serial
 
         self.logger.info("GamerGUI initialized")
+        self.images_dir = Path(__file__).resolve().parent / "flight_data"
+        # note, can't use colon in file name on windows
+        date = datetime.datetime.now().strftime("%B %dth %Y %I,%M %p-images")
+        self.images_dir = self.images_dir / date
+        if not self.images_dir.exists():
+            self.images_dir.mkdir(parents=True)
+        self.logger.info(f"Saving images to {self.images_dir}")
 
     def mousePressEvent(self, event):
         """Allow dragging of the window by dragging on the title bar."""
@@ -175,7 +189,7 @@ class GamerGui(QMainWindow):
 
     def mouseMoveEvent(self, event):
         """Combined with above, allows dragging."""
-        # check if the mouse is under the qhboxlayout calle titlebar_area
+        # check if the mouse is under the qhboxlayout called titlebar_area
         if (
             event.buttons() == Qt.LeftButton
             and self.ui.textlogo.underMouse()
@@ -202,7 +216,7 @@ class GamerGui(QMainWindow):
         self.ui.load_prediction_button.clicked.connect(self.load_prediction_lat_long)
         # review near comp based on what our arming behaviour is
         self.ui.send_target_drop_button.clicked.connect(
-            self.force_drop
+            self.plane_send_target_drop
         )  # we are not arming at comp, just force drop
         self.ui.manual_load_button.clicked.connect(self.manual_load_lat_long)
         self.ui.force_drop_slider.setMaximum(100)
@@ -273,13 +287,8 @@ class GamerGui(QMainWindow):
                         self.frame = frame
                         self.images_signal.emit()
 
-                sleep(
-                    0.033
-                )  # sleep to match the incoming image rate as close as possible
-
             except Exception as e:
                 self.logger.error(f"Error fetching images from Redis: {e}")
-                sleep(0.1)
 
     @QtCore.Slot()
     def update_gallery(self):
@@ -290,10 +299,19 @@ class GamerGui(QMainWindow):
         if self.frame is None:
             return
 
+        self.images_added_count += 1
+
         # medium frame is for stitching and image area,
         # small frame is for gallery and staging area
         frame_medium = cv2.resize(self.frame, dsize=(800, 450))
         frame_medium = cv2.cvtColor(frame_medium, cv2.COLOR_BGR2RGB)
+
+        if self.images_added_count % 2 == 0:
+            # save image to self.image
+            cv2.imwrite(
+                f"{self.images_dir}/{self.images_added_count}.jpg", frame_medium
+            )
+
         frame_small = cv2.resize(frame_medium, dsize=(192, 108))
 
         new_label = GalleryImage(self.timestamp, frame_medium, frame_small)
@@ -529,8 +547,6 @@ class GamerGui(QMainWindow):
         )
         target_name = f"G{self.predictions_sent_count}"
         self.logger.info(f"Prediction {target_name}: {[pred_lat, pred_long]}")
-        if not gps.gps_make_sense(pred_lat, pred_long):
-            self.logger.warning(f"Prediction {[pred_lat, pred_long]} is not sensible!")
         pred_lat, pred_long = gps.lat_long_to_degrees_not_e7(pred_lat, pred_long)
         prediction_dict = {
             "lat": pred_lat,
@@ -630,7 +646,7 @@ class GamerGui(QMainWindow):
     def load_static_lat_long(self):
         """Load the static lat long, for the static target flight rounds."""
         self.logger.info("Loading static lat long")
-        lat, long = gps.lat_long_to_degrees_e7(self.static_lat, self.static_long)
+        lat, long = gps.lat_long_to_degrees_not_e7(self.static_lat, self.static_long)
         self.set_lat_long(lat, long, "Static")
 
     def load_prediction_lat_long(self):
@@ -646,13 +662,17 @@ class GamerGui(QMainWindow):
             return
         lat, long = self.redis.get_prediction_lat_long_from_redis(prediction_key)
         lat_deg, long_deg = gps.lat_long_to_degrees_not_e7(lat, long)
-        if not gps.gps_make_sense(lat_deg, long_deg):
-            self.logger.warning(
-                f"prediction lat long don't make sense: {lat_deg}, {long_deg}"
-            )
-            # return
-        lat, long = gps.lat_long_to_degrees_e7(lat, long)
+        # return
+        lat, long = gps.lat_long_to_degrees_not_e7(lat, long)
         self.set_lat_long(lat, long, "Prediction")
+
+    def send_message_to_webhook(self, webhook_url, message):
+        data = {"content": message}
+        response = requests.post(webhook_url, json=data)
+        if response.status_code == 204:
+            print("Message sent successfully to the webhook.")
+        else:
+            print("Failed to send message to the webhook.")
 
     def plane_send_target_drop(self):
         """
@@ -662,6 +682,11 @@ class GamerGui(QMainWindow):
             self.logger.info("No lat long chosen, can't send!")
             return
         self.logger.info(f"Requesting target drop at {self.chosen_lat_long}")
+        self.send_message_to_webhook(
+            "https://discord.com/api/webhooks/1226017923475443733/MAlMI8QUkjeS2_EegaPB1rYkbyzKdq9vaJwQv57YIo3FMOMYp3T1b3nhSKHuk2VEGg4I",
+            f"{self.chosen_lat_long}",
+        )
+
         self.plane_pub.set_target(self.chosen_lat_long[0], self.chosen_lat_long[1])
 
     def manual_load_lat_long(self):
@@ -679,8 +704,6 @@ class GamerGui(QMainWindow):
         except ValueError:
             self.logger.info("Can't convert lat long to float!")
             return
-        if not gps.gps_make_sense(lat, long):
-            self.logger.warning(f"Manual lat long don't make sense: {lat}, {long}")
             # return
         lat, long = gps.lat_long_to_degrees_e7(lat, long)
         self.set_lat_long(lat, long, "Manual")
@@ -702,8 +725,10 @@ class GamerGui(QMainWindow):
         self.logger.info("Resent data to minnie")
 
     def closeEvent(self, event):
-        # cleaning up and shutting down queue here (doesn't work if using ctrl+c so at the start is setup, slight redundancy)
+        # run when gamer gui is closed or x'd
         self.redis.clear_queue("image_queue")
+        save_redis_data()
+        self.logger.info("Saved Redis Data")
         super().closeEvent(event)
 
 

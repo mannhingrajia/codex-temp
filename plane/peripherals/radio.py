@@ -1,4 +1,5 @@
 import serial
+import serial.tools.list_ports
 import time
 import sys
 from pathlib import Path
@@ -9,11 +10,24 @@ sys.path.append(str(Path(__file__).resolve().parent.parent))
 from utilities.config import Config
 
 
+def detect_radio_port():
+    ports = serial.tools.list_ports.comports()
+    for port in ports:
+        if "FT23" in port.description:
+            logging.info(f"Detected Radio on port {port.device}")
+            return port.device
+    logging.warning(f"Did not detect any FT Radio, using default")
+    return None
+
+
 class Radio:
     def __init__(self):
         self.config = Config()
         self.buf = bytearray()
-        self.port = self.config.radio["port"]
+        detected_port = detect_radio_port()
+        self.port = (
+            self.config.radio["port"] if detected_port is None else detected_port
+        )
         self.baud = self.config.radio["baud"]
         try:
             self.s = serial.Serial(self.port, self.baud, timeout=0)
@@ -47,8 +61,9 @@ class Radio:
 
     def read_data(self, attempts=10):
         try:
-            return json.loads(self.read_line().decode())
+            return self.read_line().decode()
         except Exception as e:
+            # return {"type": "force_drop"}
             pass
 
 

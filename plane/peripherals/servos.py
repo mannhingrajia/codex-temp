@@ -21,9 +21,6 @@ class Servos:
             self.pwm.set_mode(self.servo, pigpio.OUTPUT)
             self.pwm.set_PWM_frequency(self.servo, 50)
 
-            # Reset servo
-            self.reset()
-
         except Exception as e:
             print(e)
             return
@@ -46,8 +43,24 @@ class Servos:
         self.pwm.set_PWM_dutycycle(self.servo, 0)
         self.pwm.set_PWM_frequency(self.servo, 0)
 
+    def go_crazy(self):
+        # try different servo positions in case it seems like it's getting stuck
+        # move in intervals of 5 above and below the open position
+        self.reset()
+        time.sleep(0.1)
+        self.drop()
+        time.sleep(0.1)
+        self.reset()
+        time.sleep(0.1)
+        self.drop()
+
+    def custom(self, num):
+        self.pwm.set_servo_pulsewidth(self.servo, num)
+
 
 if __name__ == "__main__":
     servos = Servos()
-    # servos.drop()
-    servos.reset()
+    if len(sys.argv) > 1:
+        servos.drop()
+    else:
+        servos.reset()

@@ -11,7 +11,8 @@ camera:
   display_size      : [1920, 1080]
   camera_source     : 0
   video_file        : fake_data/flyover.mp4
-  data_folder    : flight_images/
+  data_folder       : flight_images/
+  delay             : 126 #ms
 
 sensors:
   port              : /dev/ttyAMA0 # raspi uart
@@ -20,6 +21,7 @@ sensors:
   # port              : COM15
   use_fake_data     : False
   use_filter        : False
+  delay             : 70 #ms
 
 radio:
     port            : /dev/ttyUSB0
@@ -27,8 +29,8 @@ radio:
 
 servo:
   pin                  : 23 # gpio number on the pi
-  open_position        : 900
-  close_position       : 1350
+  open_position        : 875
+  close_position       : 550 #550
 
 
 logging:

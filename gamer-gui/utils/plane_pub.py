@@ -60,22 +60,22 @@ class SerialGroundToPlane:
         """
         self.redis = redis_inst
 
-    def send_dict(self, message):
-        self.redis.lpush("serial_send_queue", json.dumps(message))
+    def send(self, message: str):
+        self.redis.lpush("serial_send_queue", message)
 
     def capture(self):
-        self.send_dict({"type": "capture"})
+        self.send("capture")
 
     def set_state(self, state):
         if state is None or state == "":
             print("Invalid state")
             return
-        self.send_dict({"type": "set_state", "state": state})
+        self.send(state.lower())
 
     def set_target(self, latitude, longitude):
-        self.send_dict(
-            {"type": "set_target", "latitude": latitude, "longitude": longitude}
-        )
+        pass
+
+    # replace with Tony's code, or new class
 
     def force_drop(self):
-        self.send_dict({"type": "force_drop"})
+        self.send("force_drop")
